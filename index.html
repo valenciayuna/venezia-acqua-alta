@@ -397,34 +397,54 @@ const input = { ax:0, ay:0, keys:{} };
 let stickActive = false;
 
 function updateBoat(dt){
-  const acc=1050, fr=3.0, maxV=205;
+  // if a sail target is set and no manual input, steer there
+  if (sailTarget && !input.ax && !input.ay){
+    const dx = sailTarget.x - boat.x, dy = sailTarget.y - boat.y;
+    const d = Math.hypot(dx,dy);
+    if (d > 24){
+      input.ax = dx/d; input.ay = dy/d;
+    } else {
+      sailTarget = null;
+    }
+  } else if (input.ax || input.ay){
+    sailTarget = null;
+  }
+
+  const acc=1500, fr=2.4, maxV=250;
   boat.vx += input.ax*acc*dt; boat.vy += input.ay*acc*dt;
   boat.vx -= boat.vx*fr*dt;   boat.vy -= boat.vy*fr*dt;
   const sp=Math.hypot(boat.vx,boat.vy);
   if (sp>maxV){ boat.vx=boat.vx/sp*maxV; boat.vy=boat.vy/sp*maxV; }
   if (sp>8) boat.dir=Math.atan2(boat.vy,boat.vx)+Math.PI/2;
 
-  // sub-step so we never tunnel through a thin canal
-  const steps = Math.max(1, Math.ceil(Math.hypot(boat.vx,boat.vy)*dt/(BLOCK*0.4)));
-  const sdt = dt/steps;
-  for (let i=0;i<steps;i++){
-    const nx=boat.x+boat.vx*sdt, ny=boat.y+boat.vy*sdt;
-    const tx=Math.floor(nx/BLOCK), ty=Math.floor(ny/BLOCK);
-    if (tx<1||tx>COLS-2||ty<1||ty>ROWS-2){ boat.vx*=-0.3; boat.vy*=-0.3; break; }
+  // FREE MOVEMENT: the gondola always moves. Land only slows and nudges.
+  const nx = boat.x + boat.vx*dt;
+  const ny = boat.y + boat.vy*dt;
+  boat.x = nx; boat.y = ny;
 
-    if (isNavigable(tx,ty)){ boat.x=nx; boat.y=ny; }
-    else {
-      // try each axis independently (slide)
-      const curTx=Math.floor(boat.x/BLOCK), curTy=Math.floor(boat.y/BLOCK);
-      let moved=false;
-      if (isNavigable(tx,curTy)){ boat.x=nx; boat.vy*=0.5; moved=true; }
-      else if (isNavigable(curTx,ty)){ boat.y=ny; boat.vx*=0.5; moved=true; }
-      if (!moved){
-        // push away from whatever we hit so we don't get glued
-        const push = 60;
-        if (!isNavigable(curTx+Math.sign(boat.vx),curTy)) boat.vx = -Math.sign(boat.vx)*push;
-        if (!isNavigable(curTx,curTy+Math.sign(boat.vy))) boat.vy = -Math.sign(boat.vy)*push;
-        break;
+  // soft collision: if we drift over a building, push out gently
+  const tx = Math.floor(boat.x/BLOCK), ty = Math.floor(boat.y/BLOCK);
+  if (tx>0 && tx<COLS-1 && ty>0 && ty<ROWS-1 && map && map.cells[ty] && map.cells[ty][tx]){
+    const c = map.cells[ty][tx];
+    const solid = !c.water && !(S.level > c.h + 0.02);
+    if (solid){
+      // find the nearest canal cell and drift toward it
+      let bestDx=0, bestDy=0, bd=1e9;
+      for (let oy=-2; oy<=2; oy++){
+        for (let ox=-2; ox<=2; ox++){
+          const cx2=tx+ox, cy2=ty+oy;
+          if (cx2<0||cx2>=COLS||cy2<0||cy2>=ROWS) continue;
+          const cc=map.cells[cy2][cx2];
+          if (cc.water || S.level > cc.h+0.02){
+            const d=ox*ox+oy*oy;
+            if (d<bd){ bd=d; bestDx=ox; bestDy=oy; }
+          }
+        }
+      }
+      if (bd < 1e9){
+        boat.x += bestDx*BLOCK*dt*2.2;
+        boat.y += bestDy*BLOCK*dt*2.2;
+        boat.vx *= 0.6; boat.vy *= 0.6;
       }
     }
   }
@@ -468,6 +488,7 @@ function stickBegin(clientX, clientY){
 }
 function stickMoveTo(clientX, clientY){
   if(!stickActive) return;
+  sailTarget = null;
   let dx=clientX-sc.x, dy=clientY-sc.y;
   const d=Math.hypot(dx,dy), m=52;
   if(d>m){ dx=dx/d*m; dy=dy/d*m; }
@@ -526,6 +547,20 @@ cv.addEventListener('touchend', e=>{
 }, {passive:false});
 document.getElementById('actBtn').addEventListener('touchstart',e=>{e.preventDefault();tryInteract();});
 document.getElementById('memBtn').addEventListener('touchstart',e=>{e.preventDefault();placeMemory();});
+
+
+/* tap-to-sail: touch/click anywhere and the gondola heads there */
+let sailTarget = null;
+function handlePointerTarget(clientX, clientY){
+  const z = S.cam.zoom;
+  const wx = S.cam.x + (clientX - innerWidth/2)/z;
+  const wy = S.cam.y + (clientY - innerHeight/2)/z;
+  sailTarget = {x:wx, y:wy};
+}
+cv.addEventListener('pointerdown', e=>{
+  if (!S.running) return;
+  handlePointerTarget(e.clientX, e.clientY);
+});
 
 /* ---------------- ACTIONS ---------------- */
 function toggleMute(){
@@ -833,7 +868,9 @@ function finish(){
 /* ---------------- LOOP ---------------- */
 let last=performance.now();
 function frame(now){
-  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  let dt=(now-last)/1000; last=now;
+  if (!isFinite(dt)||dt<=0) dt=1/60;
+  dt=Math.min(0.06, dt);
   S.t+=dt; waterPhase+=dt*20;
 
   if (S.running){
