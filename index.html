@@ -166,7 +166,7 @@ const LEVELS=[
 const SPRITES=['marta','aldo','chiara','nico'];
 const SPRITE_IMG={};
 SPRITES.forEach(n=>{ const i=new Image(); i.onload=()=>{ if(typeof renderCabin==='function' && S.running) renderCabin(); }; i.src='assets/chars/'+n+'.png'; SPRITE_IMG[n]=i; });
-const MASCOT=new Image(); MASCOT.src='assets/chars/mascot.png';
+const MASCOT=new Image(); MASCOT.src='assets/chars/ferryman.png';
 
 const PEOPLE=[
   {name:'Marta',   role:'the weaver',   coat:'#C97B4A', hat:'#8B4A3B', spr:'marta'},
@@ -629,11 +629,43 @@ function draw(){
     ctx.globalAlpha=1;
   }
   ctx.rotate(b.angle);
+  // --- voxel ferryman: real rowing animation ---
   if(MASCOT.complete && MASCOT.naturalWidth){
-    const bw=118, bh=bw*(MASCOT.height/MASCOT.width);
-    ctx.globalAlpha=0.92;
+    const bw=112, bh=bw*(MASCOT.height/MASCOT.width);
+    const tt = S.t || (performance.now()/1000);
+    const spd = Math.hypot(b.vx||0, b.vy||0);
+    // stroke rate: fast when moving, slow idle breathe
+    const rate = spd>25 ? 7.5 : 1.6;
+    S.rowPhase = (S.rowPhase||0) + 0.016*rate;
+    const ph = S.rowPhase;
+    // oar goes forward then back — boat rocks opposite (lean into the stroke)
+    const rock = Math.sin(ph)*0.11 + Math.sin(ph*0.5)*0.04;
+    const bob  = Math.cos(ph*2)*2.2;
+    const surge= Math.sin(ph)*3.0*(spd>25?1:0.25);
+
+    ctx.save();
+    ctx.rotate(rock);
+    ctx.translate(0, bob + surge*0.35);
+    // wake shimmer when rowing hard
+    if(spd>25){
+      ctx.globalAlpha=0.22;
+      ctx.fillStyle='#BFEFF8';
+      for(let i=0;i<3;i++){
+        const w2 = 26+i*16, hh=4+i*2;
+        ctx.beginPath(); ctx.ellipse(0, bh*0.30+i*5, w2, hh, 0, 0, 6.283); ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
     ctx.drawImage(MASCOT,-bw/2,-bh/2,bw,bh);
-    ctx.globalAlpha=1;
+    // splash droplets at the oar tip on the power stroke
+    if(spd>25 && Math.sin(ph)>0.82){
+      ctx.fillStyle='rgba(214,244,250,0.85)';
+      for(let i=0;i<5;i++){
+        const a=i/5*6.283, rr=10+ (Math.sin(ph)-0.8)*260;
+        ctx.beginPath(); ctx.arc(Math.cos(a)*rr*0.7, bh*0.28+Math.sin(a)*6, 1.8, 0, 6.283); ctx.fill();
+      }
+    }
+    ctx.restore();
   } else {
     ctx.beginPath();
     ctx.moveTo(0,-34); ctx.quadraticCurveTo(17,-6,15,20);
