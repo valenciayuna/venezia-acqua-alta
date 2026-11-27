@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#06171C">
+<title>ACQUA ALTA — The city hides what the water takes</title>
+<style>
+  :root{
+    --teal:#0E3B43; --terra:#C97B4A; --cream:#F2E8D5; --gold:#D9A441;
+    --ink:#06171C; --aqua:#7FC8D4;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#04121A;
+    font-family:ui-serif,Georgia,"Times New Roman",serif;color:var(--cream);
+    -webkit-user-select:none;user-select:none}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;touch-action:none;cursor:crosshair}
+
+  #hud{position:fixed;inset:0;pointer-events:none;padding:16px;
+       display:flex;flex-direction:column;justify-content:space-between;
+       text-shadow:0 2px 12px rgba(0,0,0,.9)}
+  .row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .panel{
+    background:linear-gradient(160deg,rgba(10,26,33,.92),rgba(4,14,19,.92));
+    border:1px solid rgba(217,164,65,.32);border-radius:2px;padding:10px 16px;
+    backdrop-filter:blur(10px);box-shadow:0 8px 40px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);
+    position:relative}
+  .panel:before{content:"";position:absolute;inset:3px;border:1px solid rgba(217,164,65,.13);
+    border-radius:1px;pointer-events:none}
+  .lbl{font-size:9px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);opacity:.85;
+    font-family:ui-sans-serif,system-ui,sans-serif}
+  #night{font-size:30px;line-height:1;margin-top:4px;letter-spacing:.06em}
+  #phase{font-size:11px;letter-spacing:.16em;text-transform:uppercase;margin-top:6px;opacity:.85;
+    font-family:ui-sans-serif,system-ui,sans-serif;transition:color .4s}
+  #phase.tide{color:var(--aqua)}
+  #phase.ebb{color:var(--gold)}
+
+  #gauge{width:170px;height:9px;background:rgba(255,255,255,.07);
+    border:1px solid rgba(217,164,65,.3);border-radius:1px;overflow:hidden;margin-top:9px}
+  #gaugeFill{height:100%;width:0%;background:linear-gradient(90deg,#1E5C6B,#7FC8D4 60%,#BFEAF2);
+    transition:width .2s linear;box-shadow:0 0 14px rgba(127,200,212,.6)}
+
+  #tokens{display:flex;gap:7px;margin-top:9px}
+  .tok{width:19px;height:19px;border-radius:50%;border:1px solid var(--gold);
+    display:flex;align-items:center;justify-content:center;position:relative;transition:.3s}
+  .tok:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--gold);
+    opacity:0;transition:.3s}
+  .tok.used:after{opacity:.85;box-shadow:0 0 12px rgba(217,164,65,.8)}
+
+  #secrets{display:flex;gap:7px;margin-top:9px}
+  .sec{width:13px;height:13px;border:1px solid rgba(217,164,65,.55);transform:rotate(45deg);
+    transition:.35s}
+  .sec.got{background:var(--gold);box-shadow:0 0 14px rgba(217,164,65,.9);
+    transform:rotate(45deg) scale(1.1)}
+
+  #hint{font-size:12px;opacity:.72;max-width:400px;line-height:1.6}
+  #hint b{color:var(--gold);font-weight:600;letter-spacing:.08em}
+
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:28px;z-index:50;
+    transition:opacity .7s ease, visibility .7s;
+    background-size:cover;background-position:center}
+  .screen:before{content:"";position:absolute;inset:0;
+    background:radial-gradient(ellipse at 50% 45%,rgba(4,18,23,.6),rgba(2,10,14,.97) 72%)}
+  .screen > *{position:relative;z-index:1}
+  .screen.hide{opacity:0;visibility:hidden;pointer-events:none}
+
+  #title{background-image:url('assets/maps/venice_1_grid.jpg')}
+  h1{font-size:clamp(40px,11vw,110px);margin:0;letter-spacing:.22em;font-weight:400;
+     color:#F6EEDC;text-shadow:0 0 60px rgba(127,200,212,.45),0 8px 40px rgba(0,0,0,.9)}
+  .sub{font-size:clamp(10px,2.4vw,14px);letter-spacing:.42em;text-transform:uppercase;
+       color:var(--gold);margin-top:18px;opacity:.92;
+       font-family:ui-sans-serif,system-ui,sans-serif}
+  .body{max-width:540px;font-size:clamp(14px,3.4vw,17px);line-height:1.85;margin-top:30px;
+        opacity:.88}
+  .body em{color:var(--aqua);font-style:italic}
+  button{margin-top:34px;background:transparent;border:1px solid var(--gold);
+    color:var(--gold);padding:15px 44px;font:inherit;font-size:12px;letter-spacing:.32em;
+    text-transform:uppercase;cursor:pointer;border-radius:1px;transition:.35s;
+    font-family:ui-sans-serif,system-ui,sans-serif}
+  button:hover{background:rgba(217,164,65,.14);color:#FFF3D8;
+    box-shadow:0 0 50px rgba(217,164,65,.35)}
+  .rule{width:64px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);
+    margin:26px auto 0}
+
+  #stick{position:fixed;left:22px;bottom:22px;width:124px;height:124px;border-radius:50%;
+    border:1px solid rgba(217,164,65,.26);background:rgba(4,14,19,.45);
+    display:none;z-index:20;touch-action:none;backdrop-filter:blur(4px)}
+  #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;
+    border-radius:50%;background:rgba(217,164,65,.35);border:1px solid var(--gold);
+    transition:transform .05s linear}
+  #actBtn{position:fixed;right:24px;bottom:32px;width:80px;height:80px;border-radius:50%;
+    border:1px solid var(--gold);background:rgba(4,14,19,.6);color:var(--gold);
+    display:none;align-items:center;justify-content:center;font-size:10px;letter-spacing:.16em;
+    z-index:20;touch-action:none;backdrop-filter:blur(4px);
+    font-family:ui-sans-serif,system-ui,sans-serif}
+  #memBtn{position:fixed;right:114px;bottom:44px;width:58px;height:58px;border-radius:50%;
+    border:1px solid rgba(217,164,65,.5);background:rgba(4,14,19,.55);color:var(--gold);
+    display:none;align-items:center;justify-content:center;font-size:9px;letter-spacing:.1em;
+    z-index:20;touch-action:none;font-family:ui-sans-serif,system-ui,sans-serif}
+  @media (pointer:coarse){#stick,#actBtn,#memBtn{display:flex}}
+
+  #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);
+    background:rgba(4,14,19,.9);border:1px solid rgba(217,164,65,.35);
+    padding:11px 26px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;
+    z-index:30;white-space:nowrap;box-shadow:0 8px 40px rgba(0,0,0,.8)}
+  #toast.show{opacity:1}
+
+  #boot{position:fixed;inset:0;background:#04121A;display:flex;align-items:center;
+    justify-content:center;z-index:100;transition:opacity .6s;flex-direction:column;gap:20px}
+  #boot .t{font-size:13px;letter-spacing:.4em;text-transform:uppercase;color:var(--gold);
+    font-family:ui-sans-serif,system-ui,sans-serif;animation:pulse 1.6s infinite}
+  #boot .bar{width:220px;height:2px;background:rgba(217,164,65,.15)}
+  #boot .fill{height:100%;width:0%;background:var(--gold);transition:width .25s}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+</style>
+</head>
+<body>
+
+<div id="boot">
+  <div class="t">Loading the lagoon</div>
+  <div class="bar"><div class="fill" id="bootFill"></div></div>
+</div>
+
+<div id="wrap"><canvas id="cv"></canvas></div>
+
+<div id="hud">
+  <div class="row">
+    <div class="panel">
+      <div class="lbl">Notte</div>
+      <div id="night">I</div>
+      <div id="phase" class="ebb">Acqua bassa</div>
+    </div>
+    <div class="panel">
+      <div class="lbl">Marea</div>
+      <div id="gauge"><div id="gaugeFill"></div></div>
+      <div id="tokens"></div>
+    </div>
+  </div>
+  <div class="row" style="align-items:flex-end">
+    <div class="panel"><div id="hint"></div></div>
+    <div class="panel">
+      <div class="lbl">Frammenti</div>
+      <div id="secrets"></div>
+    </div>
+  </div>
+</div>
+
+<div id="stick"><div id="knob"></div></div>
+<div id="actBtn">PRENDI</div>
+<div id="memBtn">RICORDA</div>
+<div id="toast"></div>
+
+<div class="screen" id="title">
+  <h1>ACQUA ALTA</h1>
+  <div class="sub">The city hides what the water takes</div>
+  <div class="rule"></div>
+  <div class="body">
+    Venezia, the last night of Carnival.<br><br>
+    Three times the tide rises and swallows the low streets.
+    What sinks leaves your map — you must carry it in your head.<br><br>
+    You are granted <em>three memories</em>. Spend them where it matters.
+  </div>
+  <button id="startBtn">Begin the night</button>
+</div>
+
+<div class="screen hide" id="endScreen">
+  <h1 id="endTitle">ALBA</h1>
+  <div class="sub" id="endSub"></div>
+  <div class="rule"></div>
+  <div class="body" id="endBody"></div>
+  <button id="againBtn">Row again</button>
+</div>
+
+<script>
+"use strict";
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d', { alpha:false });
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+const BLOCK = 40;
+const COLS = 51, ROWS = 51;
+const WORLD = { w: COLS*BLOCK, h: ROWS*BLOCK };
+const TIDES = [0.30, 0.58, 0.84];
+
+const S = {
+  revealAll:false, night:1, tideIdx:0, phase:'ebb', level:0, targetLevel:0, t:0,
+  memories:3, secretsFound:0, marks:[], boat:{x:0,y:0,vx:0,vy:0,dir:-Math.PI/2},
+  running:false, cam:{x:0,y:0,zoom:1}, seen:new Set(), muted:false,
+};
+
+let map = null;
+
+/* ---------------- ASSETS ---------------- */
+const IMG = {};
+const MAPS = [
+  'assets/maps/venice_1_grid.jpg',
+  'assets/maps/venice_2_radial.jpg',
+  'assets/maps/venice_3_ribbon.jpg',
+  'assets/maps/venice_4_dense.jpg',
+  'assets/maps/venice_5_islands.jpg',
+  'assets/maps/venice_6_maze.jpg',
+];
+const ASSETS = {
+  gon:   'assets/props/gondola_2x.png',
+  glow:  'assets/glow.png',
+  water: 'assets/tile_water_1024.png',
+  stone: 'assets/tile_stone_1024.png',
+  frame: 'assets/ui/frame.png',
+};
+// props preloaded lazily
+const PROPS = {};
+for (let i=1;i<=24;i++) PROPS['mask'+i] = `assets/props/mask_${String(i).padStart(2,'0')}.png`;
+for (let i=1;i<=16;i++)  PROPS['seal'+i] = `assets/props/seal_${String(i).padStart(2,'0')}.png`;
+for (let i=1;i<=6;i++)  PROPS['paline'+i] = `assets/props/paline_${String(i).padStart(2,'0')}.png`;
+for (let i=1;i<=4;i++)  PROPS['bricola'+i] = `assets/props/bricola_${String(i).padStart(2,'0')}.png`;
+
+let assetsReady = false, loadedCount = 0, totalCount = 0;
+const bootFill = document.getElementById('bootFill');
+
+function track(){
+  totalCount++;
+  return () => {
+    loadedCount++;
+    bootFill.style.width = Math.round(loadedCount/totalCount*100)+'%';
+    if (loadedCount >= totalCount){ assetsReady = true; hideBoot(); }
+  };
+}
+function hideBoot(){
+  const b = document.getElementById('boot');
+  if (!b) return;
+  b.style.opacity = '0';
+  setTimeout(()=>b.remove(), 700);
+}
+
+function loadImg(src, cb){
+  const im = new Image();
+  im.onload = () => cb(im);
+  im.onerror = () => cb(null);
+  im.src = src;
+}
+
+function loadAssets(){
+  const done1 = track();
+  let n = 0;
+  const keys = Object.keys(ASSETS);
+  keys.forEach(k => loadImg(ASSETS[k], im => {
+    IMG[k] = im;
+    if (++n === keys.length) done1();
+  }));
+
+  // maps
+  const done2 = track();
+  let m = 0;
+  MAPS.forEach((src,i) => loadImg(src, im => {
+    IMG['map'+i] = im;
+    if (++m === MAPS.length) done2();
+  }));
+
+  // props (load lazily but count them)
+  const done3 = track();
+  let p = 0;
+  const pkeys = Object.keys(PROPS);
+  pkeys.forEach(k => loadImg(PROPS[k], im => {
+    IMG[k] = im;
+    if (++p === pkeys.length) done3();
+  }));
+}
+
+/* ---------------- AUDIO ---------------- */
+const AUD = {
+  ctx:null, master:null, buffers:{}, started:false,
+  files:{
+    ambient:'assets/audio/ambient_water_180.mp3',
+    drone:'assets/audio/drone_night_240.mp3',
+    bell:'assets/audio/bell_marco.mp3',
+    bellFar:'assets/audio/bell_far.mp3',
+    splash:'assets/audio/sfx_splash.mp3',
+    click:'assets/audio/sfx_click.mp3',
+    chime:'assets/audio/sfx_chime.mp3',
+  },
+};
+async function initAudio(){
+  if (AUD.ctx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  AUD.ctx = new AC();
+  AUD.master = AUD.ctx.createGain();
+  AUD.master.gain.value = 0.55;
+  AUD.master.connect(AUD.ctx.destination);
+  for (const [k, url] of Object.entries(AUD.files)){
+    try {
+      const r = await fetch(url);
+      const ab = await r.arrayBuffer();
+      AUD.buffers[k] = await AUD.ctx.decodeAudioData(ab);
+    } catch(e){ /* missing audio is non-fatal */ }
+  }
+}
+function loopSound(key, gain=1, rate=1){
+  if (!AUD.ctx || !AUD.buffers[key]) return null;
+  const src = AUD.ctx.createBufferSource();
+  src.buffer = AUD.buffers[key];
+  src.loop = true;
+  src.playbackRate.value = rate;
+  const g = AUD.ctx.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(AUD.master);
+  src.start();
+  return {src, g};
+}
+function sfx(key, gain=0.6, rate=1){
+  if (!AUD.ctx || !AUD.buffers[key]) return;
+  const src = AUD.ctx.createBufferSource();
+  src.buffer = AUD.buffers[key];
+  src.playbackRate.value = rate;
+  const g = AUD.ctx.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(AUD.master);
+  src.start();
+}
+let ambientNode = null, droneNode = null;
+
+/* ---------------- MAP ---------------- */
+function buildMap(seed, mapIdx){
+  const cells = [];
+  const img = IMG['map'+mapIdx];
+  if (!img){
+    for (let y=0;y<ROWS;y++){ const r=[]; for(let x=0;x<COLS;x++) r.push({water:(x+y)%2===0,h:0.5}); cells.push(r); }
+    return { cells, spots:[], waterCells:[], mapIdx };
+  }
+  const off = document.createElement('canvas');
+  off.width = COLS; off.height = ROWS;
+  const octx = off.getContext('2d', {willReadFrequently:true});
+  octx.drawImage(img, 0,0, img.width, img.height, 0,0, COLS, ROWS);
+  const data = octx.getImageData(0,0,COLS,ROWS).data;
+
+  for (let y=0;y<ROWS;y++){
+    const row = [];
+    for (let x=0;x<COLS;x++){
+      const i = (y*COLS+x)*4;
+      const r = data[i], g = data[i+1], b = data[i+2];
+      const lum = 0.299*r + 0.587*g + 0.114*b;
+      const isWater = lum < 62;
+      row.push({ water:isWater, h: isWater ? 1 : (lum < 92 ? 0.42 : 0.78),
+                 kind: isWater?'water':(lum<92?'low':'high') });
+    }
+    cells.push(row);
+  }
+
+  const isW=(x,y)=> x>=0&&x<COLS&&y>=0&&y<ROWS&&cells[y][x].water;
+  const spots=[], waterCells=[], dry=[];
+  for (let y=2;y<ROWS-2;y++) for (let x=2;x<COLS-2;x++){
+    if (cells[y][x].water){ waterCells.push([x,y]); continue; }
+    if (isW(x+1,y)||isW(x-1,y)||isW(x,y+1)||isW(x,y-1)) dry.push([x,y]);
+  }
+  let s = seed>>>0;
+  const rnd = ()=>{ s=(s*1664525+1013904223)>>>0; return s/4294967296; };
+  const chosen=[]; let guard=0;
+  while (chosen.length<6 && dry.length && guard++<6000){
+    const c = dry[Math.floor(rnd()*dry.length)];
+    if (chosen.every(p=>Math.hypot(p[0]-c[0],p[1]-c[1])>7)) chosen.push(c);
+  }
+  chosen.forEach((c,i)=>spots.push({x:c[0],y:c[1],taken:false,id:i,
+                                    mask:1+Math.floor(rnd()*24), seal:1+Math.floor(rnd()*16)}));
+  return { cells, spots, waterCells, mapIdx };
+}
+
+function waterSpawnNear(target){
+  const b=S.boat;
+  const cx=Math.floor(b.x/BLOCK), cy=Math.floor(b.y/BLOCK);
+  let best=[cx,cy], bd=1e9;
+  for (const [x,y] of map.waterCells){
+    const d=Math.hypot(x-cx,y-cy)+Math.hypot(x-target.x,y-target.y)*0.35;
+    if (d<bd){bd=d;best=[x,y];}
+  }
+  return best;
+}
+
+/* ---------------- BOAT ---------------- */
+const boat = S.boat;
+const input = { ax:0, ay:0, keys:{} };
+
+function updateBoat(dt){
+  const acc=1050, fr=3.0, maxV=205;
+  boat.vx += input.ax*acc*dt; boat.vy += input.ay*acc*dt;
+  boat.vx -= boat.vx*fr*dt;   boat.vy -= boat.vy*fr*dt;
+  const sp=Math.hypot(boat.vx,boat.vy);
+  if (sp>maxV){ boat.vx=boat.vx/sp*maxV; boat.vy=boat.vy/sp*maxV; }
+  if (sp>8) boat.dir=Math.atan2(boat.vy,boat.vx)+Math.PI/2;
+
+  const nx=boat.x+boat.vx*dt, ny=boat.y+boat.vy*dt;
+  const tx=Math.floor(nx/BLOCK), ty=Math.floor(ny/BLOCK);
+  if (tx<1||tx>COLS-2||ty<1||ty>ROWS-2){ boat.vx*=-0.3; boat.vy*=-0.3; return; }
+
+  if (map.cells[ty][tx].water){ boat.x=nx; boat.y=ny; }
+  else {
+    const canX=map.cells[ty]?.[Math.floor(boat.x/BLOCK)]?.water;
+    const canY=map.cells[Math.floor(boat.y/BLOCK)]?.[tx]?.water;
+    if (canX){ boat.x+=boat.vx*dt; boat.vy*=0.35; }
+    else if (canY){ boat.y+=boat.vy*dt; boat.vx*=0.35; }
+    else { boat.vx*=-0.2; boat.vy*=-0.2; }
+  }
+  boat.x=Math.max(BLOCK,Math.min(WORLD.w-BLOCK,boat.x));
+  boat.y=Math.max(BLOCK,Math.min(WORLD.h-BLOCK,boat.y));
+}
+
+/* ---------------- INPUT ---------------- */
+addEventListener('keydown', e=>{
+  const k=(e.key||'').toLowerCase();
+  input.keys[k]=true;
+  if (k===' '||e.code==='Space'){ e.preventDefault(); tryInteract(); }
+  if (k==='b'){ e.preventDefault(); placeMemory(); }
+  if (k==='m'){ e.preventDefault(); toggleMute(); }
+  if (k==='tab'){ e.preventDefault(); }
+});
+addEventListener('keyup', e=>{ input.keys[(e.key||'').toLowerCase()]=false; });
+
+function readKeys(){
+  let ax=0, ay=0;
+  if (input.keys['a']||input.keys['arrowleft']) ax-=1;
+  if (input.keys['d']||input.keys['arrowright']) ax+=1;
+  if (input.keys['w']||input.keys['arrowup']) ay-=1;
+  if (input.keys['s']||input.keys['arrowdown']) ay+=1;
+  const l=Math.hypot(ax,ay)||1;
+  input.ax=ax?ax/l:0; input.ay=ay?ay/l:0;
+}
+
+const stick=document.getElementById('stick'), knob=document.getElementById('knob');
+let stickId=null, sc={x:0,y:0};
+function ts(e){const t=e.changedTouches[0];stickId=t.identifier;
+  const r=stick.getBoundingClientRect();sc={x:r.left+r.width/2,y:r.top+r.height/2};tm(e);}
+function tm(e){for(const t of e.changedTouches){if(t.identifier!==stickId)continue;
+  let dx=t.clientX-sc.x,dy=t.clientY-sc.y;const d=Math.hypot(dx,dy),m=48;
+  if(d>m){dx=dx/d*m;dy=dy/d*m;}
+  knob.style.transform=`translate(${dx}px,${dy}px)`;input.ax=dx/m;input.ay=dy/m;}}
+function te(){stickId=null;input.ax=input.ay=0;knob.style.transform='translate(0,0)';}
+stick.addEventListener('touchstart',ts,{passive:true});
+stick.addEventListener('touchmove',tm,{passive:true});
+stick.addEventListener('touchend',te,{passive:true});
+stick.addEventListener('touchcancel',te,{passive:true});
+document.getElementById('actBtn').addEventListener('touchstart',e=>{e.preventDefault();tryInteract();});
+document.getElementById('memBtn').addEventListener('touchstart',e=>{e.preventDefault();placeMemory();});
+
+/* ---------------- ACTIONS ---------------- */
+function toggleMute(){
+  S.muted=!S.muted;
+  if (AUD.master) AUD.master.gain.value = S.muted ? 0 : 0.55;
+  toast(S.muted?'Sound off':'Sound on');
+}
+
+function placeMemory(){
+  if (!S.running||!map) return;
+  const bx=Math.floor(boat.x/BLOCK), by=Math.floor(boat.y/BLOCK);
+  if (S.memories<=0){ toast('No memories left. Navigate by heart.'); sfx('click',0.3,0.6); return; }
+  if (S.marks.find(m=>m.x===bx&&m.y===by)){ toast('You already remember this place.'); return; }
+  S.marks.push({x:bx,y:by}); S.memories--; updateHUD();
+  toast('Memory placed. It will outlive the water.');
+  sfx('click',0.5,1.1);
+}
+
+function tryInteract(){
+  if (!S.running||!map) return;
+  const bx=Math.floor(boat.x/BLOCK), by=Math.floor(boat.y/BLOCK);
+  let best=null, bd=2;
+  for (const s of map.spots){
+    if (s.taken) continue;
+    const d=Math.max(Math.abs(s.x-bx),Math.abs(s.y-by));
+    if (d<bd && S.level<=map.cells[s.y][s.x].h){ best=s; bd=d; }
+  }
+  if (best){
+    best.taken=true; S.secretsFound++; updateHUD();
+    toast('A fragment of the truth. '+S.secretsFound+' of 6.');
+    sfx('chime',0.7);
+    return;
+  }
+  placeMemory();
+}
+
+let toastT=0, toastEl=document.getElementById('toast');
+function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show'); toastT=3.0; }
+
+/* ---------------- REVEAL / CAM ---------------- */
+function revealAround(px,py,r){
+  if(!map) return;
+  const cx=Math.floor(px/BLOCK), cy=Math.floor(py/BLOCK);
+  for(let y=cy-r;y<=cy+r;y++) for(let x=cx-r;x<=cx+r;x++){
+    if(x<0||x>=COLS||y<0||y>=ROWS) continue;
+    if(Math.hypot(x-cx,y-cy)<=r) S.seen.add(y*COLS+x);
+  }
+}
+function baseZoom(){ return Math.max(0.5,Math.min(2.2,Math.min(innerWidth,innerHeight)/560)); }
+function updateCam(){
+  S.cam.x += (boat.x-S.cam.x)*0.13;
+  S.cam.y += (boat.y-S.cam.y)*0.13;
+  const z=S.cam.zoom;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.translate(innerWidth/2, innerHeight/2);
+  ctx.scale(z,z);
+  ctx.translate(-S.cam.x,-S.cam.y);
+}
+function resize(){
+  cv.width=innerWidth*DPR; cv.height=innerHeight*DPR;
+  cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
+}
+addEventListener('resize',()=>{resize();S.cam.zoom=baseZoom();});
+
+/* ---------------- RENDER ---------------- */
+let waterPhase=0;
+
+function drawWorld(){
+  if(!map) return;
+  const z=S.cam.zoom;
+  const hw=innerWidth/(2*z), hh=innerHeight/(2*z);
+  const x0=Math.max(0,S.cam.x-hw), y0=Math.max(0,S.cam.y-hh);
+  const x1=Math.min(WORLD.w,S.cam.x+hw), y1=Math.min(WORLD.h,S.cam.y+hh);
+  const img = IMG['map'+(map.mapIdx||0)] || IMG.map0;
+
+  if (img){
+    const sx=x0/WORLD.w*img.width, sy=y0/WORLD.h*img.height;
+    const sw=(x1-x0)/WORLD.w*img.width, sh=(y1-y0)/WORLD.h*img.height;
+    ctx.drawImage(img, sx,sy,sw,sh, x0,y0, x1-x0, y1-y0);
+  } else {
+    ctx.fillStyle='#0A2430'; ctx.fillRect(0,0,WORLD.w,WORLD.h);
+  }
+
+  // night tint
+  ctx.save();
+  ctx.globalCompositeOperation='multiply';
+  ctx.fillStyle='#6A8A96';
+  ctx.fillRect(0,0,WORLD.w,WORLD.h);
+  ctx.restore();
+
+  // water rises
+  const lvl=S.level;
+  if (lvl>0.02){
+    ctx.save();
+    if (IMG.water){
+      const pat=ctx.createPattern(IMG.water,'repeat');
+      if (pat){
+        try{
+          pat.setTransform(new DOMMatrix().scale(0.42)
+            .translate((waterPhase%IMG.water.width),0));
+        }catch(e){}
+        ctx.globalAlpha=0.32+lvl*0.45;
+        ctx.fillStyle=pat;
+        ctx.fillRect(0,0,WORLD.w,WORLD.h);
+      }
+    }
+    ctx.globalAlpha=0.25+lvl*0.5;
+    ctx.fillStyle='#08202C';
+    for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++){
+      const c=map.cells[y][x];
+      if(!c.water && lvl>c.h) ctx.fillRect(x*BLOCK,y*BLOCK,BLOCK,BLOCK);
+    }
+    ctx.restore();
+  }
+
+  // fog of war
+  ctx.save();
+  ctx.fillStyle='#02101A';
+  ctx.globalAlpha=0.9;
+  for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++){
+    if (S.seen.has(y*COLS+x)||S.revealAll) continue;
+    ctx.fillRect(x*BLOCK,y*BLOCK,BLOCK,BLOCK);
+  }
+  ctx.restore();
+
+  // floating props (bricole/paline) in canals
+  if (IMG.paline1 && z > 0.9){
+    ctx.save();
+    ctx.globalAlpha=0.55;
+    for(let y=6;y<ROWS-4;y+=9){
+      for(let x=6;x<COLS-4;x+=11){
+        if(!map.cells[y][x].water) continue;
+        if(!S.seen.has(y*COLS+x)) continue;
+        const p=IMG['bricola'+(1+((x*7+y*13)%4))];
+        if(p) ctx.drawImage(p, x*BLOCK+BLOCK/2-13, y*BLOCK+BLOCK/2-13, 26, 26);
+      }
+    }
+    ctx.restore();
+  }
+
+  // spots
+  for(const s of map.spots){
+    if(s.taken) continue;
+    const px=s.x*BLOCK+BLOCK/2, py=s.y*BLOCK+BLOCK/2;
+    if(!S.seen.has(s.y*COLS+s.x)&&!S.revealAll) continue;
+    const submerged=S.level>map.cells[s.y][s.x].h;
+    const pulse=0.55+0.45*Math.sin(S.t*2.4+s.id);
+    ctx.save();
+    ctx.globalAlpha=submerged?0.3:1;
+    const g=ctx.createRadialGradient(px,py,1,px,py,36);
+    g.addColorStop(0,`rgba(255,236,190,${0.5*pulse})`);
+    g.addColorStop(1,'rgba(255,236,190,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(px,py,36,0,7); ctx.fill();
+
+    // seal sprite if big enough zoom
+    const sealImg = IMG['seal'+s.seal];
+    if (sealImg && z>0.85){
+      ctx.drawImage(sealImg, px-11, py-11, 22, 22);
+    } else {
+      ctx.fillStyle='#F7EEDC';
+      ctx.beginPath(); ctx.arc(px,py,6.5,0,7); ctx.fill();
+    }
+    ctx.strokeStyle=`rgba(217,164,65,${pulse})`; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(px,py,12+pulse*4,0,7); ctx.stroke();
+    ctx.restore();
+  }
+
+  // memory marks
+  for(const m of S.marks){
+    const px=m.x*BLOCK+BLOCK/2, py=m.y*BLOCK+BLOCK/2;
+    ctx.save();
+    ctx.strokeStyle='rgba(217,164,65,.95)'; ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(px,py-12); ctx.lineTo(px+9,py+8); ctx.lineTo(px-9,py+8); ctx.closePath();
+    ctx.stroke(); ctx.fillStyle='rgba(217,164,65,.28)'; ctx.fill();
+    ctx.restore();
+  }
+
+  drawBoat();
+}
+
+function drawBoat(){
+  const b=boat, sp=Math.hypot(b.vx,b.vy);
+  if (sp>25){
+    ctx.save();
+    ctx.globalAlpha=Math.min(.4,sp/460);
+    ctx.strokeStyle='#BFEAF2'; ctx.lineWidth=2.5;
+    const back=b.dir+Math.PI;
+    for(let i=1;i<=3;i++){
+      ctx.beginPath(); ctx.arc(b.x,b.y,12+i*7,back+2.2,back+4.1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (IMG.glow){
+    const gs=320;
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=0.55;
+    ctx.drawImage(IMG.glow, b.x-gs/2, b.y-gs/2, gs, gs);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(b.x,b.y);
+  ctx.rotate(b.dir);
+  if (IMG.gon){
+    const w=50,h=132;
+    ctx.drawImage(IMG.gon, -w/2,-h/2,w,h);
+  } else {
+    ctx.fillStyle='#2A1B12';
+    ctx.beginPath(); ctx.ellipse(0,0,9,26,0,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------------- HUD ---------------- */
+const HUD={
+  night:document.getElementById('night'),
+  phase:document.getElementById('phase'),
+  gauge:document.getElementById('gaugeFill'),
+  tokens:document.getElementById('tokens'),
+  secrets:document.getElementById('secrets'),
+  hint:document.getElementById('hint'),
+};
+function updateHUD(){
+  HUD.night.textContent=['I','II','III'][S.night-1]||'I';
+  HUD.phase.textContent=S.phase==='flood'?'L\u2019acqua sale':'Acqua bassa';
+  HUD.phase.className=S.phase==='flood'?'tide':'ebb';
+  HUD.tokens.innerHTML='';
+  for(let i=0;i<3;i++){
+    const d=document.createElement('div');
+    d.className='tok'+(i<S.memories?'':' used');
+    HUD.tokens.appendChild(d);
+  }
+  HUD.secrets.innerHTML='';
+  for(let i=0;i<6;i++){
+    const d=document.createElement('div');
+    d.className='sec'+(i<S.secretsFound?' got':'');
+    HUD.secrets.appendChild(d);
+  }
+}
+
+/* ---------------- TIDES ---------------- */
+let tideTimer=0, bellPlayed=false;
+function updateTides(dt){
+  tideTimer+=dt;
+  if (S.phase==='ebb'){
+    S.targetLevel=0.04;
+    if (tideTimer>20){
+      S.phase='flood'; tideTimer=0;
+      toast('The bells. The water is coming.');
+      sfx('bell',0.75);
+      updateHUD();
+    }
+  } else {
+    S.targetLevel=TIDES[Math.min(S.tideIdx,TIDES.length-1)];
+    if (tideTimer>15){
+      tideTimer=0; S.tideIdx++;
+      if (S.tideIdx>=TIDES.length){ endNight(); return; }
+      S.phase='ebb';
+      toast('It recedes. What sank has not returned.');
+      sfx('splash',0.45);
+      updateHUD();
+    }
+  }
+  const prev=S.level;
+  S.level += (S.targetLevel-S.level)*Math.min(1,dt*1.3);
+  if (prev<0.06 && S.level>=0.06) sfx('splash',0.35);
+  S.cam.zoom=baseZoom()*(1-S.level*0.11);
+  HUD.gauge.style.width=Math.round(S.level*100)+'%';
+}
+
+function endNight(){
+  S.night++;
+  if (S.night>3){ finish(); return; }
+  S.tideIdx=0; S.phase='ebb'; S.level=0; S.targetLevel=0;
+  S.memories=3; S.marks=[]; S.seen=new Set();
+  map=buildMap(7000+S.night*1313, (S.night-1)%MAPS.length);
+  window.map=map;
+  const [wx,wy]=map.waterCells[Math.floor(map.waterCells.length*Math.random())];
+  boat.x=wx*BLOCK+BLOCK/2; boat.y=wy*BLOCK+BLOCK/2;
+  boat.vx=boat.vy=0;
+  S.cam.x=boat.x; S.cam.y=boat.y;
+  toast('Night '+['I','II','III'][S.night-1]+'. New water.');
+  updateHUD();
+}
+
+function finish(){
+  S.running=false;
+  const n=S.secretsFound;
+  let title='ALBA', sub='', body='';
+  if (n>=5){ title='LA PORTA'; sub='You kept the truth';
+    body='Five fragments. The water was never weather \u2014 someone opens the sea each night to bury what they did. At sunrise you face the choice: close the gate and save the city, or speak and let it drown.'; }
+  else if (n>=3){ title='MEZZA VERIT\u00C0'; sub='Half the fragments';
+    body=`You carried ${n} of 6 fragments out of the water. Not enough to name the gate, but enough that you can never pretend you did not know.`; }
+  else { title='L\u2019ACQUA HA VINTO'; sub=`${n} fragment${n===1?'':'s'} of 6`;
+    body='The tide took more than streets. You leave Venezia with almost nothing, and the city keeps its secret one more night.'; }
+  document.getElementById('endTitle').textContent=title;
+  document.getElementById('endSub').textContent=sub;
+  document.getElementById('endBody').textContent=body;
+  document.getElementById('endScreen').classList.remove('hide');
+  if (ambientNode) ambientNode.g.gain.value = 0.12;
+  sfx('bellFar',0.5);
+}
+
+/* ---------------- LOOP ---------------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  S.t+=dt; waterPhase+=dt*20;
+
+  if (S.running){
+    readKeys();
+    updateBoat(dt);
+    updateTides(dt);
+    revealAround(boat.x,boat.y,13);
+    if (toastT>0){toastT-=dt; if(toastT<=0) toastEl.classList.remove('show');}
+  }
+
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#04121A';
+  ctx.fillRect(0,0,innerWidth,innerHeight);
+
+  updateCam();
+  drawWorld();
+
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const vg=ctx.createRadialGradient(innerWidth/2,innerHeight/2,Math.min(innerWidth,innerHeight)*0.2,
+                                    innerWidth/2,innerHeight/2,Math.max(innerWidth,innerHeight)*0.72);
+  vg.addColorStop(0,'rgba(0,0,0,0)');
+  vg.addColorStop(1,'rgba(0,0,0,.66)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,innerWidth,innerHeight);
+
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- BOOT ---------------- */
+async function start(){
+  document.getElementById('title').classList.add('hide');
+  document.getElementById('endScreen').classList.add('hide');
+  S.night=1; S.tideIdx=0; S.phase='ebb'; S.level=0; S.targetLevel=0;
+  S.memories=3; S.secretsFound=0; S.marks=[]; S.seen=new Set();
+  S.running=true; tideTimer=0; S.cam.zoom=baseZoom();
+
+  map=buildMap(7000+1313,0);
+  window.map=map;
+  const spot=map.spots[0]||{x:COLS/2,y:ROWS/2};
+  boat.x=WORLD.w/2; boat.y=WORLD.h/2;
+  const [wx,wy]=waterSpawnNear(spot);
+  boat.x=wx*BLOCK+BLOCK/2; boat.y=wy*BLOCK+BLOCK/2;
+  boat.vx=boat.vy=0; boat.dir=-Math.PI/2;
+  S.cam.x=boat.x; S.cam.y=boat.y;
+
+  HUD.hint.innerHTML='<b>WASD</b> row &nbsp;·&nbsp; <b>SPACE</b> take a fragment &nbsp;·&nbsp; <b>B</b> place a memory &nbsp;·&nbsp; <b>M</b> mute';
+  updateHUD();
+
+  await initAudio();
+  if (!ambientNode) ambientNode = loopSound('ambient',0.30);
+  if (!droneNode) droneNode = loopSound('drone',0.22);
+  if (AUD.ctx && AUD.ctx.state==='suspended') AUD.ctx.resume();
+}
+
+document.getElementById('startBtn').onclick=start;
+document.getElementById('againBtn').onclick=start;
+
+resize();
+S.cam.zoom=baseZoom();
+loadAssets();
+updateHUD();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
