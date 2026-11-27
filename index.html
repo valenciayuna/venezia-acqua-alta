@@ -84,10 +84,10 @@
   .rule{width:64px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);
     margin:26px auto 0}
 
-  #stick{position:fixed;left:22px;bottom:22px;width:124px;height:124px;border-radius:50%;
+  #stick{position:fixed;left:22px;bottom:22px;width:136px;height:136px;border-radius:50%;
     border:1px solid rgba(217,164,65,.26);background:rgba(4,14,19,.45);
     display:none;z-index:20;touch-action:none;backdrop-filter:blur(4px)}
-  #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;
+  #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;
     border-radius:50%;background:rgba(217,164,65,.35);border:1px solid var(--gold);
     transition:transform .05s linear}
   #actBtn{position:fixed;right:24px;bottom:32px;width:80px;height:80px;border-radius:50%;
@@ -366,20 +366,35 @@ function buildMap(seed, mapIdx){
   return { cells, spots, waterCells, mapIdx };
 }
 
+/* find a canal cell with the most open neighbours — never spawn in a dead end */
 function waterSpawnNear(target){
-  const b=S.boat;
-  const cx=Math.floor(b.x/BLOCK), cy=Math.floor(b.y/BLOCK);
-  let best=[cx,cy], bd=1e9;
+  let best=null, bestScore=-1;
   for (const [x,y] of map.waterCells){
-    const d=Math.hypot(x-cx,y-cy)+Math.hypot(x-target.x,y-target.y)*0.35;
-    if (d<bd){bd=d;best=[x,y];}
+    let open=0;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
+      const nx=x+dx, ny=y+dy;
+      if (nx>0&&nx<COLS-1&&ny>0&&ny<ROWS-1&&map.cells[ny][nx].water) open++;
+    }
+    const toSpot = Math.hypot(x-target.x, y-target.y);
+    const score = open*10 - toSpot*0.6;
+    if (score>bestScore){ bestScore=score; best=[x,y]; }
   }
-  return best;
+  return best || map.waterCells[0] || [COLS>>1, ROWS>>1];
+}
+
+/* a gondola can go anywhere that is canal, or anywhere the tide has covered */
+function isNavigable(x, y){
+  if (x<1||x>=COLS-1||y<1||y>=ROWS-1) return false;
+  const c = map.cells[y][x];
+  if (!c) return false;
+  if (c.water) return true;
+  return S.level > c.h + 0.02;   // flooded streets open up
 }
 
 /* ---------------- BOAT ---------------- */
 const boat = S.boat;
 const input = { ax:0, ay:0, keys:{} };
+let stickActive = false;
 
 function updateBoat(dt){
   const acc=1050, fr=3.0, maxV=205;
@@ -389,17 +404,29 @@ function updateBoat(dt){
   if (sp>maxV){ boat.vx=boat.vx/sp*maxV; boat.vy=boat.vy/sp*maxV; }
   if (sp>8) boat.dir=Math.atan2(boat.vy,boat.vx)+Math.PI/2;
 
-  const nx=boat.x+boat.vx*dt, ny=boat.y+boat.vy*dt;
-  const tx=Math.floor(nx/BLOCK), ty=Math.floor(ny/BLOCK);
-  if (tx<1||tx>COLS-2||ty<1||ty>ROWS-2){ boat.vx*=-0.3; boat.vy*=-0.3; return; }
+  // sub-step so we never tunnel through a thin canal
+  const steps = Math.max(1, Math.ceil(Math.hypot(boat.vx,boat.vy)*dt/(BLOCK*0.4)));
+  const sdt = dt/steps;
+  for (let i=0;i<steps;i++){
+    const nx=boat.x+boat.vx*sdt, ny=boat.y+boat.vy*sdt;
+    const tx=Math.floor(nx/BLOCK), ty=Math.floor(ny/BLOCK);
+    if (tx<1||tx>COLS-2||ty<1||ty>ROWS-2){ boat.vx*=-0.3; boat.vy*=-0.3; break; }
 
-  if (map.cells[ty][tx].water){ boat.x=nx; boat.y=ny; }
-  else {
-    const canX=map.cells[ty]?.[Math.floor(boat.x/BLOCK)]?.water;
-    const canY=map.cells[Math.floor(boat.y/BLOCK)]?.[tx]?.water;
-    if (canX){ boat.x+=boat.vx*dt; boat.vy*=0.35; }
-    else if (canY){ boat.y+=boat.vy*dt; boat.vx*=0.35; }
-    else { boat.vx*=-0.2; boat.vy*=-0.2; }
+    if (isNavigable(tx,ty)){ boat.x=nx; boat.y=ny; }
+    else {
+      // try each axis independently (slide)
+      const curTx=Math.floor(boat.x/BLOCK), curTy=Math.floor(boat.y/BLOCK);
+      let moved=false;
+      if (isNavigable(tx,curTy)){ boat.x=nx; boat.vy*=0.5; moved=true; }
+      else if (isNavigable(curTx,ty)){ boat.y=ny; boat.vx*=0.5; moved=true; }
+      if (!moved){
+        // push away from whatever we hit so we don't get glued
+        const push = 60;
+        if (!isNavigable(curTx+Math.sign(boat.vx),curTy)) boat.vx = -Math.sign(boat.vx)*push;
+        if (!isNavigable(curTx,curTy+Math.sign(boat.vy))) boat.vy = -Math.sign(boat.vy)*push;
+        break;
+      }
+    }
   }
   boat.x=Math.max(BLOCK,Math.min(WORLD.w-BLOCK,boat.x));
   boat.y=Math.max(BLOCK,Math.min(WORLD.h-BLOCK,boat.y));
@@ -422,23 +449,81 @@ function readKeys(){
   if (input.keys['d']||input.keys['arrowright']) ax+=1;
   if (input.keys['w']||input.keys['arrowup']) ay-=1;
   if (input.keys['s']||input.keys['arrowdown']) ay+=1;
-  const l=Math.hypot(ax,ay)||1;
-  input.ax=ax?ax/l:0; input.ay=ay?ay/l:0;
+  if (ax || ay){
+    const l=Math.hypot(ax,ay)||1;
+    input.ax=ax/l; input.ay=ay/l;
+  } else if (!stickActive){
+    input.ax=0; input.ay=0;
+  }
+  // if the stick is active and no key is held, leave the stick values alone
 }
 
 const stick=document.getElementById('stick'), knob=document.getElementById('knob');
 let stickId=null, sc={x:0,y:0};
-function ts(e){const t=e.changedTouches[0];stickId=t.identifier;
-  const r=stick.getBoundingClientRect();sc={x:r.left+r.width/2,y:r.top+r.height/2};tm(e);}
-function tm(e){for(const t of e.changedTouches){if(t.identifier!==stickId)continue;
-  let dx=t.clientX-sc.x,dy=t.clientY-sc.y;const d=Math.hypot(dx,dy),m=48;
-  if(d>m){dx=dx/d*m;dy=dy/d*m;}
-  knob.style.transform=`translate(${dx}px,${dy}px)`;input.ax=dx/m;input.ay=dy/m;}}
-function te(){stickId=null;input.ax=input.ay=0;knob.style.transform='translate(0,0)';}
-stick.addEventListener('touchstart',ts,{passive:true});
-stick.addEventListener('touchmove',tm,{passive:true});
-stick.addEventListener('touchend',te,{passive:true});
-stick.addEventListener('touchcancel',te,{passive:true});
+function stickBegin(clientX, clientY){
+  const r=stick.getBoundingClientRect();
+  sc={x:r.left+r.width/2, y:r.top+r.height/2};
+  stickActive=true;
+  stickMoveTo(clientX, clientY);
+}
+function stickMoveTo(clientX, clientY){
+  if(!stickActive) return;
+  let dx=clientX-sc.x, dy=clientY-sc.y;
+  const d=Math.hypot(dx,dy), m=52;
+  if(d>m){ dx=dx/d*m; dy=dy/d*m; }
+  knob.style.transform=`translate(${dx}px,${dy}px)`;
+  // divide by a smaller radius than max so it reaches full speed sooner
+  const norm = 40;
+  input.ax=Math.max(-1,Math.min(1,dx/norm));
+  input.ay=Math.max(-1,Math.min(1,dy/norm));
+}
+function stickEnd(){
+  stickActive=false; stickId=null;
+  input.ax=0; input.ay=0;
+  knob.style.transform='translate(0,0)';
+}
+
+/* touch */
+stick.addEventListener('touchstart', e=>{
+  const t=e.changedTouches[0];
+  stickId=t.identifier; e.preventDefault();
+  stickBegin(t.clientX, t.clientY);
+}, {passive:false});
+stick.addEventListener('touchmove', e=>{
+  for(const t of e.changedTouches){
+    if(t.identifier===stickId){ e.preventDefault(); stickMoveTo(t.clientX, t.clientY); }
+  }
+}, {passive:false});
+stick.addEventListener('touchend', e=>{ e.preventDefault(); stickEnd(); }, {passive:false});
+stick.addEventListener('touchcancel', ()=>{ stickEnd(); });
+
+/* mouse fallback — so the stick works on a laptop too */
+stick.addEventListener('mousedown', e=>{ e.preventDefault(); stickBegin(e.clientX,e.clientY); });
+addEventListener('mousemove', e=>{ if(stickActive) stickMoveTo(e.clientX,e.clientY); });
+addEventListener('mouseup', ()=>{ if(stickActive) stickEnd(); });
+
+/* dragging anywhere on the left half of the screen also steers */
+cv.addEventListener('touchstart', e=>{
+  const t=e.changedTouches[0];
+  if(t.clientX > innerWidth*0.5) return;
+  if(!S.running) return;
+  stickId=t.identifier; e.preventDefault();
+  // floating stick under the thumb
+  const r=52;
+  stick.style.display='flex';
+  stick.style.left=(t.clientX-r)+'px';
+  stick.style.top=(t.clientY-r)+'px';
+  stick.style.bottom='auto';
+  stickBegin(t.clientX,t.clientY);
+}, {passive:false});
+cv.addEventListener('touchmove', e=>{
+  for(const t of e.changedTouches){
+    if(t.identifier===stickId){ e.preventDefault(); stickMoveTo(t.clientX,t.clientY); }
+  }
+}, {passive:false});
+cv.addEventListener('touchend', e=>{
+  if(stickId!==null){ e.preventDefault(); stickEnd(); }
+}, {passive:false});
 document.getElementById('actBtn').addEventListener('touchstart',e=>{e.preventDefault();tryInteract();});
 document.getElementById('memBtn').addEventListener('touchstart',e=>{e.preventDefault();placeMemory();});
 
