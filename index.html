@@ -3,617 +3,463 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0A1A24">
-<title>ACQUA ALTA — Save what the water won't take</title>
+<meta name="theme-color" content="#0B0E14">
+<title>LA MASCHERA NERA — Someone in this room is lying</title>
 <style>
   :root{
-    --gold:#D9A441; --cream:#F6EEDC; --aqua:#7FC8D4; --ink:#04121A;
-    --terra:#C97B4A; --deep:#0A1A24;
+    --gold:#D9A441; --cream:#F6EEDC; --coral:#E05C4B; --mint:#7FC8B9;
+    --ink:#0B0E14; --panel:#131A24; --panel2:#1B2430;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--ink);
-    font-family:ui-serif,Georgia,serif;color:var(--cream);user-select:none;-webkit-user-select:none}
-  #app{position:fixed;inset:0}
-  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--cream);
+    font-family:Georgia,'Times New Roman',serif;-webkit-user-select:none;user-select:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
 
-  /* ---------- HUD ---------- */
-  #top{position:absolute;top:0;left:0;right:0;padding:14px 16px;
-    display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;
-    text-shadow:0 2px 14px #000}
-  .pill{background:rgba(4,18,26,.85);border:1px solid rgba(217,164,65,.4);
-    border-radius:2px;padding:8px 14px;backdrop-filter:blur(8px)}
-  .lbl{font-size:8px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);
-    font-family:ui-sans-serif,system-ui,sans-serif;opacity:.9}
-  .val{font-size:26px;line-height:1;margin-top:3px;letter-spacing:.04em}
+  /* ---------- top bar ---------- */
+  #bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;
+    border-bottom:1px solid rgba(217,164,65,.18);background:rgba(11,14,20,.9);flex-shrink:0}
+  .lbl{font-size:8px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);
+    font-family:ui-sans-serif,system-ui,sans-serif;opacity:.85}
+  #nightNo{font-size:20px;letter-spacing:.1em}
+  #susp{display:flex;gap:5px;margin-top:4px}
+  .pip{width:16px;height:4px;background:rgba(224,92,75,.25);border-radius:1px}
+  .pip.on{background:var(--coral);box-shadow:0 0 10px var(--coral)}
+  #trustVal{font-size:22px;color:var(--mint)}
 
-  #tideWrap{margin-top:0;width:180px}
-  #tideBar{height:8px;background:rgba(255,255,255,.08);border:1px solid rgba(217,164,65,.35);
-    border-radius:1px;overflow:hidden;margin-top:7px}
-  #tideFill{height:100%;width:0%;background:linear-gradient(90deg,#1E5C6B,#7FC8D4,#CFEFF5);
-    transition:width .1s linear;box-shadow:0 0 16px rgba(127,200,212,.7)}
+  /* ---------- stage ---------- */
+  #stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;
+    min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#1A2430,#0A0E14 78%)}
+  #maskWrap{position:relative;width:min(52vh,44vw);aspect-ratio:1;max-width:260px}
+  #face{width:100%;height:100%;object-fit:contain;filter:brightness(1.12) saturate(1.08);transition:filter .4s,opacity .3s;
+    filter:drop-shadow(0 10px 40px rgba(0,0,0,.8))}
+  #face.sus{filter:drop-shadow(0 0 30px rgba(224,92,75,.75))}
+  #scan{position:absolute;inset:0;border:1px solid rgba(127,200,185,.25);border-radius:6px;
+    pointer-events:none;transition:.3s}
+  #scan.active{border-color:rgba(127,200,185,.9);box-shadow:0 0 40px rgba(127,200,185,.35) inset}
 
-  #center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-    pointer-events:none;text-align:center}
-  #callout{font-size:clamp(20px,6vw,42px);letter-spacing:.24em;text-transform:uppercase;
-    color:var(--aqua);opacity:0;transition:opacity .3s;text-shadow:0 0 40px rgba(127,200,212,.6)}
-  #callout.on{opacity:1}
+  /* ---------- dialogue ---------- */
+  #dlg{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;
+    background:linear-gradient(to top,rgba(11,14,20,.98),rgba(11,14,20,.82) 70%,transparent)}
+  #who{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);
+    font-family:ui-sans-serif,sans-serif;margin-bottom:6px}
+  #say{font-size:clamp(14px,3.6vw,17px);line-height:1.55;min-height:3.2em;font-style:italic;
+    color:#EFE6D2}
+  #say .mark{color:var(--coral);font-style:normal;font-weight:bold}
 
-  /* ---------- CARDS (bottom row of relics) ---------- */
-  #hand{position:absolute;left:0;right:0;bottom:0;padding:0 8px 10px;
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));
-    gap:6px;max-height:32vh;overflow:hidden}
-  .card{position:relative;width:100%;border-radius:4px;overflow:hidden;
-    border:2px solid rgba(217,164,65,.25);background:#0B2029;transition:.16s;cursor:pointer;
-    box-shadow:0 6px 24px rgba(0,0,0,.6)}
-  .card img{width:100%;display:block}
-  .card .cap{font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px 5px;
-    text-align:center;font-family:ui-sans-serif,system-ui,sans-serif;color:#EBDCB8;
-    background:rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .card.picked{border-color:var(--gold);transform:translateY(-14px);
-    box-shadow:0 0 30px rgba(217,164,65,.7)}
-  .card.picked:after{content:"✓";position:absolute;top:2px;right:5px;color:var(--gold);
-    font-size:15px;text-shadow:0 0 8px #000}
-  .card.lost{opacity:.22;filter:grayscale(1) blur(1px);pointer-events:none}
-  .card.lost:after{content:"LOST";position:absolute;inset:0;display:flex;align-items:center;
-    justify-content:center;font-size:10px;letter-spacing:.2em;color:#E05C4B;
-    background:rgba(0,0,0,.55);font-family:ui-sans-serif,sans-serif}
+  /* ---------- controls ---------- */
+  #acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 14px;
+    background:var(--ink);flex-shrink:0;border-top:1px solid rgba(217,164,65,.14)}
+  .btn{padding:13px 8px;border:1px solid rgba(217,164,65,.45);background:var(--panel);
+    color:var(--cream);font:inherit;font-size:13px;letter-spacing:.06em;border-radius:3px;
+    cursor:pointer;transition:.16s;text-align:center}
+  .btn:active{transform:scale(.97)}
+  .btn:hover{background:var(--panel2);border-color:var(--gold)}
+  .btn.primary{border-color:var(--gold);color:var(--gold)}
+  .btn.danger{border-color:rgba(224,92,75,.6);color:#F0A79B}
+  .btn.danger:hover{background:rgba(224,92,75,.18)}
+  .btn:disabled{opacity:.32;cursor:not-allowed}
+  .btn small{display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+    opacity:.6;margin-top:3px;font-family:ui-sans-serif,sans-serif}
 
   /* ---------- overlays ---------- */
-  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;text-align:center;padding:24px;z-index:40;
-    transition:opacity .6s,visibility .6s;background:#04121A}
-  .screen:before{content:"";position:absolute;inset:0;
-    background:radial-gradient(ellipse at 50% 40%,rgba(14,59,67,.75),rgba(2,10,14,.98) 70%);
-    z-index:-1}
+  .screen{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:26px;
+    background:radial-gradient(ellipse at 50% 35%,#16202C,#070A0F 75%);
+    transition:opacity .5s,visibility .5s}
   .screen.hide{opacity:0;visibility:hidden;pointer-events:none}
-  h1{font-size:clamp(30px,9vw,68px);margin:0;letter-spacing:.2em;font-weight:400;
-    text-shadow:0 0 50px rgba(127,200,212,.5)}
-  .sub{font-size:clamp(9px,2.6vw,12px);letter-spacing:.4em;text-transform:uppercase;
-    color:var(--gold);margin-top:14px;font-family:ui-sans-serif,sans-serif}
-  .body{max-width:430px;font-size:clamp(13px,3.4vw,15px);line-height:1.75;margin-top:22px;
-    opacity:.88}
-  .body em{color:var(--aqua);font-style:normal}
-  button{margin-top:26px;background:transparent;border:1px solid var(--gold);color:var(--gold);
-    padding:14px 38px;font:inherit;font-size:11px;letter-spacing:.3em;text-transform:uppercase;
-    cursor:pointer;transition:.3s;font-family:ui-sans-serif,sans-serif;border-radius:2px}
-  button:hover{background:rgba(217,164,65,.16);color:#FFF6DF;box-shadow:0 0 44px rgba(217,164,65,.4)}
-  .big{font-size:clamp(44px,14vw,96px);color:var(--gold);letter-spacing:.06em;
-    text-shadow:0 0 60px rgba(217,164,65,.5)}
+  h1{font-size:clamp(26px,8vw,54px);letter-spacing:.16em;font-weight:400;line-height:1.1}
+  .sub{font-size:clamp(9px,2.6vw,11px);letter-spacing:.4em;text-transform:uppercase;
+    color:var(--gold);margin-top:12px;font-family:ui-sans-serif,sans-serif}
+  .body{max-width:420px;font-size:clamp(13px,3.4vw,15px);line-height:1.8;margin-top:20px;
+    opacity:.9}
+  .body em{color:var(--mint);font-style:normal}
+  .body b{color:var(--coral)}
+  button.big{margin-top:26px;padding:15px 40px;border:1px solid var(--gold);background:none;
+    color:var(--gold);font:inherit;font-size:11px;letter-spacing:.3em;text-transform:uppercase;
+    cursor:pointer;border-radius:2px;font-family:ui-sans-serif,sans-serif;transition:.3s}
+  button.big:hover{background:rgba(217,164,65,.15);box-shadow:0 0 44px rgba(217,164,65,.35)}
 
-  #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:35}
-  #vign{position:absolute;inset:0;pointer-events:none;
-    background:radial-gradient(ellipse at 50% 50%,transparent 35%,rgba(0,0,0,.75) 100%)}
+  #toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:55;
+    padding:8px 18px;background:rgba(19,26,36,.96);border:1px solid rgba(217,164,65,.4);
+    font-size:12px;letter-spacing:.05em;border-radius:2px;opacity:0;transition:.3s;
+    pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  #toast.on{opacity:1}
+
+  .stamp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);
+    font-size:clamp(22px,7vw,44px);letter-spacing:.2em;color:var(--coral);
+    border:3px solid var(--coral);padding:8px 20px;opacity:0;transition:.3s;z-index:58;
+    font-family:ui-sans-serif,sans-serif;text-transform:uppercase;pointer-events:none}
+  .stamp.on{opacity:1}
 </style>
 </head>
 <body>
 <div id="app">
-  <canvas id="cv"></canvas>
-  <div id="vign"></div>
-  <div id="flash"></div>
 
-  <div id="top">
-    <div class="pill">
-      <div class="lbl">Relics saved</div>
-      <div class="val" id="score">0</div>
+  <div id="bar">
+    <div>
+      <div class="lbl">Night</div>
+      <div id="nightNo">I</div>
+      <div id="susp"></div>
     </div>
-    <div class="pill" id="tideWrap">
-      <div class="lbl" id="phaseLbl">Tide</div>
-      <div id="tideBar"><div id="tideFill"></div></div>
+    <div style="text-align:right">
+      <div class="lbl">Trust</div>
+      <div id="trustVal">3</div>
     </div>
   </div>
 
-  <div id="center"><div id="callout"></div></div>
+  <div id="stage">
+    <div id="maskWrap">
+      <img id="face" alt="mask" src="">
+      <div id="scan"></div>
+    </div>
+    <div class="stamp" id="stamp">LIAR</div>
+    <div id="toast"></div>
+    <div id="dlg">
+      <div id="who">A guest</div>
+      <div id="say">…</div>
+    </div>
+  </div>
 
-  <div id="hand"></div>
+  <div id="acts">
+    <button class="btn" id="bScan">Observe<small>Find the tell</small></button>
+    <button class="btn primary" id="bTruth">Answer honestly<small>Safe</small></button>
+    <button class="btn danger" id="bLie">Accuse<small>Risky</small></button>
+    <button class="btn" id="bPass">Say nothing<small>Let them go</small></button>
+  </div>
 
   <div class="screen" id="title">
-    <h1>ACQUA ALTA</h1>
-    <div class="sub">Save what the water won't take</div>
+    <h1>LA MASCHERA NERA</h1>
+    <div class="sub">Someone in this room is lying</div>
     <div class="body">
-      The tide swallows a street every few seconds.<br><br>
-      <em>Ten relics</em> are scattered through the city.
-      Your gondola holds only <em>three</em>.<br><br>
-      What you leave behind is gone forever.
+      Venezia, the last night of Carnival. Every guest wears a mask,
+      so you must read them <em>by their words</em>.<br><br>
+      Each guest asks you a question and answers yours.
+      One of them is <b>lying</b> — catch the tell before you answer,
+      or accuse the wrong mask and lose the room.
     </div>
-    <button id="startBtn">Begin the night</button>
+    <button class="big" id="startBtn">Enter the ballroom</button>
   </div>
 
   <div class="screen hide" id="over">
-    <h1 id="overTitle">THE WATER TOOK THEM</h1>
-    <div class="sub" id="overSub"></div>
-    <div class="big" id="overScore">0</div>
-    <div class="body" id="overBody"></div>
-    <button id="againBtn">Row again</button>
+    <h1 id="overT">MASKS FALL</h1>
+    <div class="sub" id="overS"></div>
+    <div class="body" id="overB"></div>
+    <button class="big" id="againBtn">Another night</button>
   </div>
 </div>
 
 <script>
 "use strict";
-const cv=document.getElementById('cv');
-const ctx=cv.getContext('2d');
-const DPR=Math.min(devicePixelRatio||1,2);
-
 /* ============================================================
-   ACQUA ALTA v2 — decision-timed rescue game
-   Loop: tide rises in waves. Relics surface. Boat holds 3.
-   Save 3 per wave, lose the rest. 10 waves = night.
+   LA MASCHERA NERA — social deduction in one screen
+   Venice Game Jam · Theme: privacy by default (masks, secrets)
    ============================================================ */
 
-const W={w:2400,h:1600};
-const BOAT_SLOTS=3;
-const TOTAL_RELICS=12;
+const $ = id => document.getElementById(id);
 
-const RELICS=[
-  {name:'Golden Mask',   color:'#D9A441', value:1, img:'assets/props/mask_01.png'},
-  {name:'Wax Seal',      color:'#B03A3A', value:1, img:'assets/props/seal_01.png'},
-  {name:'Murano Glass',  color:'#5FB0C8', value:2, img:'assets/props/mask_05.png'},
-  {name:'Love Letter',   color:'#E8D7B0', value:1, img:'assets/props/seal_04.png'},
-  {name:'Silver Key',    color:'#C8D2D8', value:2, img:'assets/props/bricola_01.png'},
-  {name:'Rosary',        color:'#8C6A4A', value:1, img:'assets/props/seal_08.png'},
-  {name:'Carnival Bell', color:'#C99A2E', value:2, img:'assets/props/mask_09.png'},
-  {name:'Lace Fan',      color:'#EFE2CC', value:1, img:'assets/props/mask_12.png'},
-  {name:'Ink Bottle',    color:'#2A3A55', value:1, img:'assets/props/seal_11.png'},
-  {name:'Marriage Ring', color:'#E5C96A', value:3, img:'assets/props/seal_03.png'},
-  {name:"Child's Doll",  color:'#D97D8A', value:3, img:'assets/props/mask_17.png'},
-  {name:'Torn Map',      color:'#B9A07A', value:2, img:'assets/props/paline_02.png'},
+/* ---------- content data ---------- */
+const MASKS = [
+  {file:'mask_01.png', name:'The Plague Doctor'},
+  {file:'mask_02.png', name:'The Moon'},
+  {file:'mask_03.png', name:'The Gilded Cat'},
+  {file:'mask_04.png', name:'The Drowned Sailor'},
+  {file:'mask_05.png', name:'The Bauta'},
+  {file:'mask_06.png', name:'The Moretta'},
+  {file:'mask_07.png', name:'The Harlequin'},
+  {file:'mask_08.png', name:'The Colombina'},
+  {file:'mask_09.png', name:'The Red Jester'},
+  {file:'mask_10.png', name:'The Silent Nun'},
+  {file:'mask_11.png', name:'The Merchant'},
+  {file:'mask_12.png', name:'The Star'},
+  {file:'mask_13.png', name:'The Water Carrier'},
+  {file:'mask_14.png', name:'The Gondolier'},
+  {file:'mask_15.png', name:'The Snake'},
+  {file:'mask_16.png', name:'The Bell Ringer'},
+  {file:'mask_17.png', name:'The Widow'},
+  {file:'mask_18.png', name:'The Cardinal'},
+  {file:'mask_19.png', name:'The Glassblower'},
+  {file:'mask_20.png', name:'The Heretic'},
+  {file:'mask_21.png', name:'The Twin'},
+  {file:'mask_22.png', name:'The Fiddler'},
+  {file:'mask_23.png', name:'The Silent Child'},
+  {file:'mask_24.png', name:'The Last Guest'},
 ];
 
-/* preload relic sprites */
-const SPRITE={};
-let spritesLoaded=0;
-RELICS.forEach(r=>{
-  const im=new Image();
-  im.onload = ()=>{ spritesLoaded++; if (typeof renderHand==='function' && S.running) renderHand(); };
-  im.src=r.img;
-  SPRITE[r.img]=im;
-});
+/* questions the guest asks YOU, and the possible answers */
+const PROMPTS = [
+  {q:'What did you see in the canal tonight?', a:['Nothing. The water was black.','A body, drifting.','Only my own reflection.','A letter, floating.']},
+  {q:'Where were you when the bell rang twice?', a:['In the chapel.','Below, in the cellar.','On the balcony, alone.','I was asleep.']},
+  {q:'Who invited you to this masquerade?', a:['The Doge himself.','A sealed letter.','No one. I simply came.','A friend who is now dead.']},
+  {q:'Do you know the woman in the red mask?', a:['She is my sister.','I have never seen her.','She owes me money.','She died last winter.']},
+  {q:'Why do you keep your gloves on?', a:['My hands are cold.','I burned them.','I never take them off.','Ask me something else.']},
+  {q:'What is behind the door on the third floor?', a:['A library.','Nothing but dust.','A room I do not enter.','How would I know?']},
+  {q:'Have you ever taken a life?', a:['Once, in the war.','Never.','That is not a polite question.','Which life?']},
+  {q:'What did the letter say?', a:['I never read it.','It said: come alone.','It burned before I finished.','There was no letter.']},
+];
 
-const S={
-  t:0, running:false, wave:0, waves:10,
-  tide:0, targetTide:0, tideRate:0,
-  saved:0, score:0,
-  relics:[], picked:[], boat:{x:W.w/2,y:W.h*0.8,vx:0,vy:0,angle:-Math.PI/2},
-  cam:{x:0,y:0,zoom:1},
-  phase:'idle',         // 'rising' | 'picking' | 'drowning'
-  waveTimer:0,
-  best: +(localStorage.getItem('acquaalta_best')||0),
-  flashT:0,
+/* the "tell" lines — only the liar says these, and they contradict the paint */
+const TELLS = [
+  'Your hands are shaking. Mine are not.',
+  'You said the water was black. It was red tonight.',
+  'Funny — you say you were in the chapel, but your shoes are dry.',
+  'You keep looking at the door behind me.',
+  'Your glove is wet. You have been in the canal.',
+  'You smell of wax. You have been writing letters.',
+  'You answered before I finished the question. Twice.',
+  'No one came with a sealed letter. I wrote none.',
+];
+
+/* truthful fluff lines (no tell) */
+const FLUFF = [
+  'I only came for the wine, honestly.',
+  'The masks make everyone braver than they are.',
+  'They say the water will rise again before dawn.',
+  'I have not slept since Tuesday.',
+  'If I were lying, would I tell you so plainly?',
+  'My cousin owes me a boat.',
+  'The music is worse than last year.',
+  'Do not trust the one who never speaks.',
+  'I paid a fortune for this mask. Useless.',
+  'Every year someone drowns. Every year nobody looks.',
+];
+
+/* ---------- state ---------- */
+const S = {
+  night:1, nightMax:4, trust:3, seen:0, caught:0, wrong:0,
+  guest:null, isLiar:false, tell:null, prompt:null,
+  busy:false, running:false, scanUsed:false,
+  log:[],
 };
+
+/* ---------- dom ---------- */
+const faceEl=$('face'), sayEl=$('say'), whoEl=$('who'), scanEl=$('scan'),
+      stampEl=$('stamp'), toastEl=$('toast'), suspEl=$('susp'),
+      trustEl=$('trustVal'), nightEl=$('nightNo');
+
+let toastT=null;
+function toast(msg,ms=1900){
+  toastEl.textContent=msg; toastEl.classList.add('on');
+  clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('on'),ms);
+}
+function stamp(txt){
+  stampEl.textContent=txt; stampEl.classList.add('on');
+  setTimeout(()=>stampEl.classList.remove('on'),900);
+}
+
+function updateHud(){
+  nightEl.textContent=['I','II','III','IV','V'][S.night-1]||'I';
+  trustEl.textContent=S.trust;
+  trustEl.style.color = S.trust<=1 ? '#E05C4B' : S.trust===2 ? '#D9A441' : '#7FC8B9';
+  suspEl.innerHTML='';
+  const total=S.nightMax;
+  for(let i=0;i<total;i++){
+    const d=document.createElement('div');
+    d.className='pip'+(i<(S.caught) ? ' on':'');
+    suspEl.appendChild(d);
+  }
+}
 
 /* ---------- audio ---------- */
 const AUD={ctx:null,master:null,b:{},files:{
   ambient:'assets/audio/ambient_water_180.mp3',
   drone:'assets/audio/drone_night_240.mp3',
   bell:'assets/audio/bell_marco.mp3',
-  splash:'assets/audio/sfx_splash.mp3',
   click:'assets/audio/sfx_click.mp3',
   chime:'assets/audio/sfx_chime.mp3',
+  splash:'assets/audio/sfx_splash.mp3',
 }};
 async function initAudio(){
   if(AUD.ctx) return;
   const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
-  AUD.ctx=new AC(); AUD.master=AUD.ctx.createGain(); AUD.master.gain.value=.5;
+  AUD.ctx=new AC(); AUD.master=AUD.ctx.createGain(); AUD.master.gain.value=.45;
   AUD.master.connect(AUD.ctx.destination);
   for(const [k,u] of Object.entries(AUD.files)){
     try{ AUD.b[k]=await AUD.ctx.decodeAudioData(await (await fetch(u)).arrayBuffer()); }catch(e){}
   }
 }
-function sfx(k,g=.6,r=1){ if(!AUD.ctx||!AUD.b[k])return;
+function sfx(k,g=.6,r=1){
+  if(!AUD.ctx||!AUD.b[k]) return;
   const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b[k]; s.playbackRate.value=r;
-  const gn=AUD.ctx.createGain(); gn.gain.value=g; s.connect(gn).connect(AUD.master); s.start(); }
-let amb=null,dro=null;
+  const gn=AUD.ctx.createGain(); gn.gain.value=g;
+  s.connect(gn).connect(AUD.master); s.start();
+}
+let amb=null;
 function startLoops(){
   if(!AUD.ctx) return;
-  if(!amb&&AUD.b.ambient){ const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b.ambient; s.loop=true;
-    const g=AUD.ctx.createGain(); g.gain.value=.28; s.connect(g).connect(AUD.master); s.start(); amb={s,g}; }
-  if(!dro&&AUD.b.drone){ const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b.drone; s.loop=true;
-    const g=AUD.ctx.createGain(); g.gain.value=.18; s.connect(g).connect(AUD.master); s.start(); dro={s,g}; }
-}
-
-/* ---------- dom ---------- */
-const $=id=>document.getElementById(id);
-const handEl=$('hand'), scoreEl=$('score'), tideFill=$('tideFill'),
-      phaseLbl=$('phaseLbl'), callout=$('callout'), flashEl=$('flash');
-
-function calloutMsg(msg,ms=1400){
-  callout.textContent=msg; callout.classList.add('on');
-  setTimeout(()=>callout.classList.remove('on'),ms);
-}
-
-/* ---------- relics ---------- */
-function makeRelic(i){
-  const r=RELICS[i%RELICS.length];
-  const ang=Math.random()*Math.PI*2;
-  const rad=260+Math.random()*Math.min(W.w,W.h)*0.34;
-  return {
-    id:i, name:r.name, color:r.color, value:r.value, img:r.img,
-    x:W.w/2+Math.cos(ang)*rad, y:W.h/2+Math.sin(ang)*rad*0.8,
-    picked:false, lost:false, bob:Math.random()*6.28,
-    depth: Math.random(),  // when the water reaches it
-  };
-}
-
-function renderHand(){
-  handEl.innerHTML='';
-  const board = S.relics.filter(r=>!r.lost);
-  for(const r of board){
-    const d=document.createElement('div');
-    d.className='card'+(r.picked?' picked':'')+(r.lost?' lost':'');
-    d.innerHTML=`<div style="height:clamp(44px,11vw,62px);display:flex;align-items:center;
-      justify-content:center;background:url('${r.img}') center/72% no-repeat,linear-gradient(160deg,#0E2A35,#071821);position:relative">
-      ${r.value>1?`<div style="position:absolute;top:3px;right:5px;font-size:10px;color:#D9A441;
-      font-family:ui-sans-serif;text-shadow:0 0 6px #000">×${r.value}</div>`:''}
-      </div><div class="cap">${r.name}</div>`;
-    d.onclick=()=>togglePick(r);
-    handEl.appendChild(d);
+  if(!amb&&AUD.b.ambient){
+    const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b.ambient; s.loop=true;
+    const g=AUD.ctx.createGain(); g.gain.value=.16;
+    s.connect(g).connect(AUD.master); s.start(); amb={s,g};
+  }
+  if(AUD.b.drone && !amb.drone){
+    const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b.drone; s.loop=true;
+    const g=AUD.ctx.createGain(); g.gain.value=.11;
+    s.connect(g).connect(AUD.master); s.start(); amb.drone={s,g};
   }
 }
 
-function togglePick(r){
-  if(!S.running||S.phase!=='picking') return;
-  if(r.lost) return;
-  if(r.picked){
-    r.picked=false; S.picked=S.picked.filter(x=>x!==r.id); sfx('click',.4,1.2);
-  } else {
-    if(S.picked.length>=BOAT_SLOTS){
-      // swap out the oldest
-      const oldId=S.picked.shift();
-      const old=S.relics.find(x=>x.id===oldId); if(old) old.picked=false;
-    }
-    r.picked=true; S.picked.push(r.id); sfx('click',.55,1.35);
-  }
-  renderHand();
-  calloutMsg(`${S.picked.length} / ${BOAT_SLOTS} aboard`, 700);
+/* ---------- game ---------- */
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function nextGuest(){
+  S.busy=false; S.scanUsed=false;
+  scanEl.classList.remove('active');
+  faceEl.classList.remove('sus');
+
+  const mask = pick(MASKS);
+  S.guest = mask;
+  S.isLiar = Math.random() < 0.55;
+  S.tell = pick(TELLS);
+  S.prompt = pick(PROMPTS);
+
+  faceEl.src = 'assets/props/' + mask.file;
+  faceEl.style.opacity = '0';
+  setTimeout(()=>{ faceEl.style.opacity='1'; }, 120);
+  whoEl.textContent = mask.name;
+
+  const line = S.isLiar ? S.tell : pick(FLUFF);
+  typeLine(line);
+
+  setButtons(true);
+  updateHud();
 }
 
-/* ---------- waves ---------- */
-function startWave(){
-  S.wave++;
-  if(S.wave>S.waves){ gameOver(); return; }
-  S.phase='rising'; S.waveTimer=0; S.tide=0; S.targetTide=0;
-  S.picked=[];
-  for(const r of S.relics) r.picked=false;
-  renderHand();
-  calloutMsg(`WAVE ${S.wave}`,1100);
-  sfx('bell',.5);
+function typeLine(text){
+  sayEl.innerHTML='';
+  let i=0;
+  clearInterval(S._typer);
+  S._typer = setInterval(()=>{
+    if(i>=text.length){ clearInterval(S._typer); return; }
+    sayEl.textContent = text.slice(0, ++i);
+  }, 14);
 }
 
-function floodWave(){
-  S.phase='drowning';
-  sfx('splash',.8,0.8);
-  // everything not picked is lost forever
-  let lostNow=0;
-  for(const r of S.relics){
-    if(r.lost) continue;
-    if(!r.picked){ r.lost=true; lostNow++; }
-  }
-  S.saved=S.relics.filter(r=>r.picked).length;
-  S.score+=S.relics.filter(r=>r.picked).reduce((a,r)=>a+r.value,0);
-  scoreEl.textContent=S.score;
-  flashEl.style.transition='none'; flashEl.style.opacity='.55';
-  setTimeout(()=>{flashEl.style.transition='opacity .5s';flashEl.style.opacity='0';},40);
-  renderHand();
-  calloutMsg(lostNow?`${lostNow} lost to the water`:'All aboard!',1500);
+function setButtons(on){
+  $('bScan').disabled = !on || S.scanUsed;
+  $('bTruth').disabled = !on;
+  $('bLie').disabled = !on;
+  $('bPass').disabled = !on;
+}
 
-  // survivors persist; new relics appear for next wave
+function scan(){
+  if(S.scanUsed||S.busy) return;
+  S.scanUsed=true; S.busy=true;
+  setButtons(false);
+  scanEl.classList.add('active');
+  sfx('click',.5,1.1);
+
+  const suspicious = S.isLiar ? (Math.random()<0.72) : (Math.random()<0.12);
   setTimeout(()=>{
-    respawnRelics();
-    startWave();
-  }, 2400);
+    if(suspicious) faceEl.classList.add('sus');
+    scanEl.classList.remove('active');
+    S.busy=false;
+    S.seen++;
+    setButtons(true);
+    $('bScan').disabled = true;
+    toast(suspicious
+      ? 'The mask is not quite straight. Something underneath.'
+      : 'Nothing. Just a mask, breathing too evenly.');
+  }, 900);
 }
 
-function respawnRelics(){
-  const alive=S.relics.filter(r=>!r.lost);
-  const need=Math.max(4, TOTAL_RELICS - alive.length - Math.min(2, S.wave));
-  S.relics=alive;
-  let id=1000;
-  for(let i=0;i<need;i++) S.relics.push(makeRelic(id++));
-  // cap the board so it stays readable
-  if(S.relics.length>TOTAL_RELICS) S.relics=S.relics.slice(0,TOTAL_RELICS);
-  for(const r of S.relics) r.picked=false;
-  S.picked=[];
+function accuse(){
+  if(S.busy) return;
+  S.busy=true; setButtons(false);
+  sfx('splash',.7,.9);
+  if(S.isLiar){
+    stamp('CAUGHT');
+    S.caught++; S.trust=Math.min(5,S.trust+1);
+    toast('They were lying. The room saw it.');
+    sfx('chime',.7);
+  } else {
+    stamp('INNOCENT');
+    S.wrong++; S.trust--;
+    toast('An innocent. The room goes cold.');
+    sfx('bell',.6,.8);
+  }
+  updateHud();
+  setTimeout(afterRound, 1400);
 }
 
-/* ---------- boat ---------- */
-const boat=S.boat;
-const keys={};
-addEventListener('keydown',e=>{ keys[e.key.toLowerCase()]=true; });
-addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
-
-let target=null;
-cv.addEventListener('pointerdown',e=>{
-  if(!S.running) return;
-  const z=S.cam.zoom;
-  target={ x:S.cam.x+(e.clientX-innerWidth/2)/z,
-           y:S.cam.y+(e.clientY-innerHeight/2)/z };
-});
-
-function updateBoat(dt){
-  let ax=0,ay=0;
-  if(keys['a']||keys['arrowleft']) ax-=1;
-  if(keys['d']||keys['arrowright']) ax+=1;
-  if(keys['w']||keys['arrowup']) ay-=1;
-  if(keys['s']||keys['arrowdown']) ay+=1;
-
-  if(ax||ay){ target=null; }
-  else if(target){
-    const dx=target.x-boat.x, dy=target.y-boat.y, d=Math.hypot(dx,dy);
-    if(d>18){ ax=dx/d; ay=dy/d; } else target=null;
+function honest(){
+  if(S.busy) return;
+  S.busy=true; setButtons(false);
+  sfx('click',.45,1.0);
+  if(S.isLiar){
+    // the liar slips away — they got away with it
+    toast('You answer honestly. They nod, and vanish into the crowd.');
+    S.trust--;
+  } else {
+    toast('They seem relieved to be trusted.');
+    S.trust=Math.min(5,S.trust+2);
   }
-
-  const acc=2100, drag=3.6, maxV=430;
-  boat.vx+=ax*acc*dt; boat.vy+=ay*acc*dt;
-  boat.vx-=boat.vx*drag*dt; boat.vy-=boat.vy*drag*dt;
-  const sp=Math.hypot(boat.vx,boat.vy);
-  if(sp>maxV){ boat.vx=boat.vx/sp*maxV; boat.vy=boat.vy/sp*maxV; }
-  if(sp>10) boat.angle=Math.atan2(boat.vy,boat.vx)+Math.PI/2;
-
-  boat.x+=boat.vx*dt; boat.y+=boat.vy*dt;
-  boat.x=Math.max(40,Math.min(W.w-40,boat.x));
-  boat.y=Math.max(40,Math.min(W.h-40,boat.y));
-
-  // auto-collect relics you touch
-  for(const r of S.relics){
-    if(r.picked||r.lost) continue;
-    if(Math.hypot(r.x-boat.x, r.y-boat.y)<46){
-      if(S.picked.length<BOAT_SLOTS){
-        r.picked=true; S.picked.push(r.id);
-        sfx('chime',.65); renderHand();
-        calloutMsg(`${r.name} aboard`,650);
-      }
-    }
-  }
+  updateHud();
+  setTimeout(afterRound, 1300);
 }
 
-/* ---------- camera ---------- */
-function baseZoom(){ return Math.max(0.9, Math.min(2.2, Math.min(innerWidth,innerHeight)/460)); }
-function updateCam(){
-  S.cam.x+=(boat.x-S.cam.x)*0.10;
-  S.cam.y+=(boat.y-S.cam.y)*0.10;
-  const z=S.cam.zoom;
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.translate(innerWidth/2,innerHeight/2);
-  ctx.scale(z,z);
-  ctx.translate(-S.cam.x,-S.cam.y);
+function pass(){
+  if(S.busy) return;
+  S.busy=true; setButtons(false);
+  toast('You say nothing. The mask turns away.');
+  setTimeout(afterRound, 1000);
 }
 
-/* ---------- render ---------- */
-let waterPhase=0;
-function draw(){
-  const z=S.cam.zoom;
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.fillStyle='#061620'; ctx.fillRect(0,0,innerWidth,innerHeight);
-  updateCam();
-
-  // lagoon floor
-  const g=ctx.createRadialGradient(W.w/2,W.h/2,100,W.w/2,W.h/2,Math.max(W.w,W.h)*0.7);
-  g.addColorStop(0,'#1A5A6E'); g.addColorStop(1,'#0A2836');
-  ctx.fillStyle=g; ctx.fillRect(0,0,W.w,W.h);
-
-  // (world-space water omitted — screen-space band below is the visual)
-  const waterTop = W.h;
-  if(false){
-    const wg=ctx.createLinearGradient(0,waterTop,0,W.h);
-    wg.addColorStop(0,'rgba(140,215,228,.72)');
-    wg.addColorStop(0.08,'rgba(30,92,107,.95)');
-    wg.addColorStop(0.5,'rgba(8,32,44,.99)');
-    wg.addColorStop(1,'rgba(4,16,22,1)');
-    ctx.fillStyle=wg;
-    ctx.fillRect(0,waterTop,W.w,W.h-waterTop);
-
-    // foam line
-    ctx.save();
-    ctx.strokeStyle='rgba(207,239,245,.85)'; ctx.lineWidth=3/ z *1.6;
-    ctx.beginPath();
-    for(let x=0;x<=W.w;x+=24){
-      const y=waterTop+Math.sin((x*0.012)+(waterPhase*1.6))*10
-                     +Math.sin((x*0.031)-(waterPhase*2.1))*5;
-      x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // ---- SCREEN-SPACE WATER BAND (always visible, the headline visual) ----
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  const bandH = innerHeight * (0.06 + S.tide*0.62);
-  const bandTop = innerHeight - bandH;
-  const bg2 = ctx.createLinearGradient(0, bandTop, 0, innerHeight);
-  bg2.addColorStop(0, 'rgba(150,222,235,.85)');
-  bg2.addColorStop(0.06,'rgba(60,150,175,.92)');
-  bg2.addColorStop(0.35,'rgba(12,48,64,.97)');
-  bg2.addColorStop(1, 'rgba(3,14,20,1)');
-  ctx.fillStyle = bg2;
-  ctx.beginPath();
-  ctx.moveTo(0, innerHeight);
-  ctx.lineTo(0, bandTop);
-  for (let x=0; x<=innerWidth; x+=16){
-    const y = bandTop + Math.sin(x*0.018 + waterPhase*1.9)*7
-                      + Math.sin(x*0.041 - waterPhase*2.6)*4;
-    ctx.lineTo(x, y);
-  }
-  ctx.lineTo(innerWidth, innerHeight);
-  ctx.closePath();
-  ctx.fill();
-  // foam line
-  ctx.strokeStyle='rgba(235,252,255,.95)'; ctx.lineWidth=2.5;
-  ctx.beginPath();
-  for (let x=0; x<=innerWidth; x+=8){
-    const y = bandTop + Math.sin(x*0.018 + waterPhase*1.9)*7
-                      + Math.sin(x*0.041 - waterPhase*2.6)*4;
-    x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
-  }
-  ctx.stroke();
-  // water sheen
-  ctx.save(); ctx.globalAlpha=0.10; ctx.fillStyle='#CFEFF5';
-  for(let i=0;i<22;i++){
-    const yy = bandTop + 14 + ((i*53 + waterPhase*40) % Math.max(20,bandH-20));
-    ctx.fillRect(0, yy, innerWidth, 1);
-  }
-  ctx.restore();
-
-  // back to world transform for relics
-  updateCam();
-
-  // relics
-  for(const r of S.relics){
-    const bobY=r.y+Math.sin(S.t*2+r.bob)*4;
-    if(r.lost){
-      // sunken relic: barely visible at the bottom
-      ctx.save();
-      ctx.globalAlpha=0.18;
-      ctx.fillStyle='#8FA6AE';
-      ctx.beginPath(); ctx.arc(r.x,bobY,9,0,7); ctx.fill();
-      ctx.restore();
-      continue;
-    }
-    const submerged = bobY > waterTop;
-    ctx.save();
-    ctx.globalAlpha=submerged?0.35:1;
-    // glow
-    const rg=ctx.createRadialGradient(r.x,bobY,2,r.x,bobY,34);
-    rg.addColorStop(0,r.color+'99'); rg.addColorStop(1,r.color+'00');
-    ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(r.x,bobY,34,0,7); ctx.fill();
-    // sprite
-    const im = SPRITE[r.img];
-    if(im && im.complete && im.naturalWidth){
-      const sz=42;
-      ctx.drawImage(im, r.x-sz/2, bobY-sz/2, sz, sz);
-    } else {
-      ctx.fillStyle=r.color;
-      ctx.beginPath(); ctx.arc(r.x,bobY,11,0,7); ctx.fill();
-    }
-    // picked marker
-    if(r.picked){
-      ctx.strokeStyle='#D9A441'; ctx.lineWidth=2.4;
-      ctx.beginPath(); ctx.arc(r.x,bobY,18,0,7); ctx.stroke();
-    }
-    // value
-    if(r.value>1 && z>1.6){
-      ctx.fillStyle='#FFF6DF'; ctx.font=`${10}px ui-sans-serif`;
-      ctx.textAlign='center'; ctx.fillText('×'+r.value, r.x, bobY-18);
-    }
-    ctx.restore();
-  }
-
-  // boat
-  ctx.save();
-  ctx.translate(boat.x,boat.y);
-  const sp=Math.hypot(boat.vx,boat.vy);
-  if(sp>40){
-    ctx.globalAlpha=Math.min(.45,sp/700);
-    ctx.strokeStyle='#CFEFF5'; ctx.lineWidth=3;
-    for(let i=1;i<=3;i++){
-      ctx.beginPath();
-      ctx.arc(0,0,14+i*9,boat.angle+2.2,boat.angle+4.1); ctx.stroke();
-    }
-    ctx.globalAlpha=1;
-  }
-  ctx.rotate(boat.angle);
-  // hull
-  ctx.beginPath();
-  ctx.moveTo(0,-30); ctx.quadraticCurveTo(15,-6,13,18);
-  ctx.quadraticCurveTo(0,30,-13,18); ctx.quadraticCurveTo(-15,-6,0,-30);
-  ctx.closePath();
-  ctx.fillStyle='#1A120C'; ctx.fill();
-  ctx.strokeStyle='#D9A441'; ctx.lineWidth=2.2; ctx.stroke();
-  // ferro
-  ctx.fillStyle='#C8D2D8';
-  ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(4,-40); ctx.lineTo(-2,-30); ctx.closePath(); ctx.fill();
-  // rower
-  ctx.fillStyle='#F6EEDC'; ctx.beginPath(); ctx.arc(0,-4,6.5,0,7); ctx.fill();
-  ctx.fillStyle='#132'; ctx.beginPath(); ctx.arc(0,-6,2.4,0,7); ctx.fill();
-  // cargo slots
-  for(let i=0;i<BOAT_SLOTS;i++){
-    const yy=6+i*9;
-    ctx.beginPath(); ctx.arc(0,yy,3.6,0,7);
-    ctx.fillStyle = i<S.picked.length ? '#D9A441' : 'rgba(255,255,255,.16)';
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // lantern glow
-  const lg=ctx.createRadialGradient(boat.x,boat.y,8,boat.x,boat.y,220);
-  lg.addColorStop(0,'rgba(255,206,120,.24)'); lg.addColorStop(1,'rgba(255,206,120,0)');
-  ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(boat.x,boat.y,220,0,7); ctx.fill();
+function afterRound(){
+  if(S.trust<=0){ gameOver('trust'); return; }
+  S.night++;
+  if(S.night>S.nightMax){ gameOver('done'); return; }
+  updateHud();
+  nextGuest();
 }
 
-/* ---------- loop ---------- */
-let last=performance.now();
-function frame(now){
-  let dt=(now-last)/1000; last=now;
-  if(!isFinite(dt)||dt<=0) dt=1/60;
-  dt=Math.min(dt,0.05);
-  S.t+=dt; waterPhase+=dt;
-
-  if(S.running){
-    updateBoat(dt);
-    // tide animation
-    if(S.phase==='rising'){
-      S.tide=Math.min(0.82, S.tide + dt*0.30);
-    } else if(S.phase==='drowning'){
-      S.tide=Math.min(1.0, S.tide + dt*0.6);
-    }
-    tideFill.style.width=Math.round(S.tide*100)+'%';
-
-    // wave timing: rising 5.2s -> picking 6.5s -> flood
-    S.waveTimer+=dt;
-    if(S.phase==='rising' && S.waveTimer>2.2){
-      S.phase='picking'; S.waveTimer=0;
-      calloutMsg('CHOOSE THREE',1000);
-    } else if(S.phase==='picking'){
-      S.tide=Math.max(0.05, S.tide - dt*0.05);
-      if(S.waveTimer>6.0) floodWave();
-    }
+function gameOver(reason){
+  S.running=false;
+  const caught=S.caught, wrong=S.wrong;
+  let title, sub, body;
+  if(reason==='trust'){
+    title='THE ROOM TURNS AWAY';
+    sub=`${caught} liar${caught===1?'':'s'} caught · but trust broke`;
+    body='You accused too wildly. In Venice a bad accusation is worse than a lie — the masks close ranks and you are shown the door.';
+  } else if(wrong===0 && caught>=3){
+    title='THE MASK FALLS';
+    sub=`${caught} liars caught · no mistakes`;
+    body='Not one wrong accusation. The last liar unmasks herself before the dawn bells and asks how you knew. You do not tell her.';
+  } else if(caught>=2){
+    title='DAWN OVER THE LAGOON';
+    sub=`${caught} liars caught · ${wrong} innocents accused`;
+    body='Carnival ends. Some of the guilty walk home free, and one innocent will not speak to you again. That is Venice.';
+  } else {
+    title='THE LIARS GO FREE';
+    sub=`${caught} caught · ${wrong} wrong accusations`;
+    body='Every mask leaves with its secret intact. You learned their faces and nothing else.';
   }
-
-  draw();
-  requestAnimationFrame(frame);
-}
-
-/* ---------- game flow ---------- */
-function gameOver(){
-  S.running=false; S.phase='idle';
-  const best=Math.max(S.best,S.score);
-  localStorage.setItem('acquaalta_best',best);
-  const survived=S.relics.filter(r=>!r.lost).length;
-  $('overTitle').textContent = survived>=4 ? 'DAWN' : 'THE WATER TOOK THEM';
-  $('overSub').textContent = `${survived} of ${TOTAL_RELICS} relics survived`;
-  $('overScore').textContent = S.score;
-  $('overBody').innerHTML = survived>=4
-    ? 'You carried enough out of the flood that the city remembers its own name. Venice keeps what you saved.'
-    : 'What the water takes, it keeps. Next time, choose faster.';
+  $('overT').textContent=title;
+  $('overS').textContent=sub;
+  $('overB').textContent=body;
   $('over').classList.remove('hide');
-  sfx('bell',.6);
+  sfx('bell',.55);
 }
+
+/* ---------- wire ---------- */
+$('bScan').onclick=scan;
+$('bTruth').onclick=honest;
+$('bLie').onclick=accuse;
+$('bPass').onclick=pass;
 
 async function start(){
   $('title').classList.add('hide');
   $('over').classList.add('hide');
-  S.wave=0; S.score=0; S.saved=0; S.tide=0; S.tideFill=0;
-  S.running=true; S.phase='idle';
-  S.relics=[]; for(let i=0;i<TOTAL_RELICS;i++) S.relics.push(makeRelic(i));
-  boat.x=W.w/2; boat.y=W.h*0.82; boat.vx=boat.vy=0;
-  S.cam.x=boat.x; S.cam.y=boat.y; S.cam.zoom=baseZoom();
-  scoreEl.textContent='0';
-  renderHand();
+  S.night=1; S.trust=3; S.seen=0; S.caught=0; S.wrong=0; S.running=true;
+  updateHud();
   await initAudio(); startLoops();
   if(AUD.ctx&&AUD.ctx.state==='suspended') AUD.ctx.resume();
-  setTimeout(()=>startWave(),300);
+  nextGuest();
 }
-
-function resize(){
-  cv.width=innerWidth*DPR; cv.height=innerHeight*DPR;
-  cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
-  S.cam.zoom=baseZoom();
-}
-addEventListener('resize',resize);
-
 $('startBtn').onclick=start;
 $('againBtn').onclick=start;
 
-resize();
-requestAnimationFrame(frame);
+/* preload masks */
+MASKS.forEach(m=>{ const i=new Image(); i.src='assets/props/'+m.file; });
 </script>
 </body>
 </html>
