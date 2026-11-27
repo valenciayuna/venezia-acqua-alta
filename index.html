@@ -3,270 +3,201 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0B0E14">
-<title>LA MASCHERA NERA — Someone in this room is lying</title>
+<meta name="theme-color" content="#061018">
+<title>ACQUA ALTA — Save them before the water</title>
 <style>
   :root{
-    --gold:#D9A441; --cream:#F6EEDC; --coral:#E05C4B; --mint:#7FC8B9;
-    --ink:#0B0E14; --panel:#131A24; --panel2:#1B2430;
+    --gold:#D9A441; --cream:#F6EEDC; --aqua:#7FC8D4; --ink:#04121A;
+    --coral:#E05C4B; --mint:#7FC8B9;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
   html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--cream);
-    font-family:Georgia,'Times New Roman',serif;-webkit-user-select:none;user-select:none}
-  #app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
+    font-family:Georgia,'Times New Roman',serif;user-select:none;-webkit-user-select:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column}
 
-  /* ---------- top bar ---------- */
-  #bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;
-    border-bottom:1px solid rgba(217,164,65,.18);background:rgba(11,14,20,.9);flex-shrink:0}
+  /* top */
+  #top{display:flex;justify-content:space-between;align-items:center;padding:9px 13px;
+    background:rgba(4,18,26,.92);border-bottom:1px solid rgba(217,164,65,.16);flex-shrink:0;z-index:6}
   .lbl{font-size:8px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);
     font-family:ui-sans-serif,system-ui,sans-serif;opacity:.85}
-  #nightNo{font-size:20px;letter-spacing:.1em}
-  #susp{display:flex;gap:5px;margin-top:4px}
-  .pip{width:16px;height:4px;background:rgba(224,92,75,.25);border-radius:1px}
-  .pip.on{background:var(--coral);box-shadow:0 0 10px var(--coral)}
-  #trustVal{font-size:22px;color:var(--mint)}
+  #lvl{font-size:19px;letter-spacing:.08em}
+  #stars{font-size:15px;letter-spacing:2px;color:var(--gold)}
+  #tideBox{flex:1;margin:0 14px;max-width:200px}
+  #tideBar{height:7px;background:rgba(255,255,255,.07);border:1px solid rgba(217,164,65,.3);
+    border-radius:1px;overflow:hidden;margin-top:5px}
+  #tideFill{height:100%;width:0%;background:linear-gradient(90deg,#1E5C6B,#7FC8D4,#D6F4FA)}
 
-  /* ---------- stage ---------- */
-  #stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;
-    min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#1A2430,#0A0E14 78%)}
-  #maskWrap{position:relative;width:min(52vh,44vw);aspect-ratio:1;max-width:260px}
-  #face{width:100%;height:100%;object-fit:contain;filter:brightness(1.12) saturate(1.08);transition:filter .4s,opacity .3s;
-    filter:drop-shadow(0 10px 40px rgba(0,0,0,.8))}
-  #face.sus{filter:drop-shadow(0 0 30px rgba(224,92,75,.75))}
-  #scan{position:absolute;inset:0;border:1px solid rgba(127,200,185,.25);border-radius:6px;
-    pointer-events:none;transition:.3s}
-  #scan.active{border-color:rgba(127,200,185,.9);box-shadow:0 0 40px rgba(127,200,185,.35) inset}
+  /* stage */
+  #stage{flex:1;position:relative;overflow:hidden;min-height:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 
-  /* ---------- dialogue ---------- */
-  #dlg{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;
-    background:linear-gradient(to top,rgba(11,14,20,.98),rgba(11,14,20,.82) 70%,transparent)}
-  #who{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);
-    font-family:ui-sans-serif,sans-serif;margin-bottom:6px}
-  #say{font-size:clamp(14px,3.6vw,17px);line-height:1.55;min-height:3.2em;font-style:italic;
-    color:#EFE6D2}
-  #say .mark{color:var(--coral);font-style:normal;font-weight:bold}
+  /* cabin strip: who is aboard */
+  #cabin{position:absolute;left:0;right:0;bottom:0;padding:8px 10px 10px;
+    display:flex;gap:7px;justify-content:center;align-items:flex-end;
+    background:linear-gradient(to top,rgba(4,18,26,.97),rgba(4,18,26,.72) 65%,transparent);
+    z-index:5}
+  .slot{width:clamp(46px,12vw,64px);border-radius:4px;overflow:hidden;
+    border:1.5px solid rgba(217,164,65,.3);background:#0B2029;transition:.2s;cursor:pointer;position:relative}
+  .slot.empty{border-style:dashed;opacity:.45;cursor:default}
+  .slot.filled{border-color:var(--gold);box-shadow:0 0 18px rgba(217,164,65,.45)}
+  .slot canvas{position:static;width:100%;height:auto;display:block}
+  .slot .nm{font-size:8px;text-align:center;padding:2px 1px 3px;color:#EBDCB8;
+    font-family:ui-sans-serif,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    background:rgba(0,0,0,.5)}
+  .slot.empty .nm{color:#5C6C74}
 
-  /* ---------- controls ---------- */
-  #acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 14px;
-    background:var(--ink);flex-shrink:0;border-top:1px solid rgba(217,164,65,.14)}
-  .btn{padding:13px 8px;border:1px solid rgba(217,164,65,.45);background:var(--panel);
-    color:var(--cream);font:inherit;font-size:13px;letter-spacing:.06em;border-radius:3px;
-    cursor:pointer;transition:.16s;text-align:center}
-  .btn:active{transform:scale(.97)}
-  .btn:hover{background:var(--panel2);border-color:var(--gold)}
-  .btn.primary{border-color:var(--gold);color:var(--gold)}
-  .btn.danger{border-color:rgba(224,92,75,.6);color:#F0A79B}
-  .btn.danger:hover{background:rgba(224,92,75,.18)}
-  .btn:disabled{opacity:.32;cursor:not-allowed}
-  .btn small{display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;
-    opacity:.6;margin-top:3px;font-family:ui-sans-serif,sans-serif}
+  /* prompt */
+  #prompt{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;
+    padding:7px 18px;background:rgba(4,18,26,.92);border:1px solid rgba(217,164,65,.4);
+    font-size:13px;letter-spacing:.05em;border-radius:2px;opacity:0;transition:.3s;
+    pointer-events:none;white-space:nowrap;text-align:center}
+  #prompt.on{opacity:1}
+  #prompt b{color:var(--gold)}
 
-  /* ---------- overlays ---------- */
-  .screen{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;text-align:center;padding:26px;
-    background:radial-gradient(ellipse at 50% 35%,#16202C,#070A0F 75%);
+  /* overlays */
+  .screen{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:24px;
+    background:radial-gradient(ellipse at 50% 38%,#0E2E3A,#04121A 76%);
     transition:opacity .5s,visibility .5s}
   .screen.hide{opacity:0;visibility:hidden;pointer-events:none}
-  h1{font-size:clamp(26px,8vw,54px);letter-spacing:.16em;font-weight:400;line-height:1.1}
-  .sub{font-size:clamp(9px,2.6vw,11px);letter-spacing:.4em;text-transform:uppercase;
-    color:var(--gold);margin-top:12px;font-family:ui-sans-serif,sans-serif}
-  .body{max-width:420px;font-size:clamp(13px,3.4vw,15px);line-height:1.8;margin-top:20px;
-    opacity:.9}
-  .body em{color:var(--mint);font-style:normal}
+  h1{font-size:clamp(26px,8.5vw,58px);letter-spacing:.18em;font-weight:400;line-height:1.12}
+  .sub{font-size:clamp(9px,2.6vw,11px);letter-spacing:.38em;text-transform:uppercase;
+    color:var(--gold);margin-top:11px;font-family:ui-sans-serif,sans-serif}
+  .body{max-width:420px;font-size:clamp(13px,3.4vw,15px);line-height:1.8;margin-top:18px;opacity:.9}
+  .body em{color:var(--aqua);font-style:normal}
   .body b{color:var(--coral)}
-  button.big{margin-top:26px;padding:15px 40px;border:1px solid var(--gold);background:none;
-    color:var(--gold);font:inherit;font-size:11px;letter-spacing:.3em;text-transform:uppercase;
+  button.big{margin-top:24px;padding:14px 38px;border:1px solid var(--gold);background:none;
+    color:var(--gold);font:inherit;font-size:11px;letter-spacing:.28em;text-transform:uppercase;
     cursor:pointer;border-radius:2px;font-family:ui-sans-serif,sans-serif;transition:.3s}
-  button.big:hover{background:rgba(217,164,65,.15);box-shadow:0 0 44px rgba(217,164,65,.35)}
+  button.big:hover{background:rgba(217,164,65,.15);box-shadow:0 0 40px rgba(217,164,65,.35)}
 
-  #toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:55;
-    padding:8px 18px;background:rgba(19,26,36,.96);border:1px solid rgba(217,164,65,.4);
-    font-size:12px;letter-spacing:.05em;border-radius:2px;opacity:0;transition:.3s;
-    pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  /* level select */
+  #levels{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:22px;max-width:330px}
+  .lv{aspect-ratio:1;border:1px solid rgba(217,164,65,.4);background:#0C222C;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border-radius:4px;cursor:pointer;transition:.18s;font-size:17px;color:var(--cream)}
+  .lv.locked{opacity:.3;cursor:not-allowed}
+  .lv.done{border-color:var(--gold);background:#122C36}
+  .lv:not(.locked):hover{background:#153642;border-color:var(--gold)}
+  .lv .st{font-size:9px;color:var(--gold);letter-spacing:1px;margin-top:2px;height:11px}
+
+  #toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:35;
+    padding:8px 16px;background:rgba(4,18,26,.95);border:1px solid rgba(217,164,65,.4);
+    font-size:12px;border-radius:2px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
   #toast.on{opacity:1}
-
-  .stamp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);
-    font-size:clamp(22px,7vw,44px);letter-spacing:.2em;color:var(--coral);
-    border:3px solid var(--coral);padding:8px 20px;opacity:0;transition:.3s;z-index:58;
-    font-family:ui-sans-serif,sans-serif;text-transform:uppercase;pointer-events:none}
-  .stamp.on{opacity:1}
 </style>
 </head>
 <body>
 <div id="app">
-
-  <div id="bar">
+  <div id="top">
     <div>
-      <div class="lbl">Night</div>
-      <div id="nightNo">I</div>
-      <div id="susp"></div>
+      <div class="lbl">Level</div>
+      <div id="lvl">1</div>
+    </div>
+    <div id="tideBox">
+      <div class="lbl" id="tideLbl">Water rising</div>
+      <div id="tideBar"><div id="tideFill"></div></div>
     </div>
     <div style="text-align:right">
-      <div class="lbl">Trust</div>
-      <div id="trustVal">3</div>
+      <div class="lbl">Saved</div>
+      <div id="stars">☆ ☆ ☆</div>
     </div>
   </div>
 
   <div id="stage">
-    <div id="maskWrap">
-      <img id="face" alt="mask" src="">
-      <div id="scan"></div>
-    </div>
-    <div class="stamp" id="stamp">LIAR</div>
-    <div id="toast"></div>
-    <div id="dlg">
-      <div id="who">A guest</div>
-      <div id="say">…</div>
-    </div>
-  </div>
+    <canvas id="cv"></canvas>
+    <div id="prompt"></div>
+    <div id="cabin"></div>
 
-  <div id="acts">
-    <button class="btn" id="bScan">Observe<small>Find the tell</small></button>
-    <button class="btn primary" id="bTruth">Answer honestly<small>Safe</small></button>
-    <button class="btn danger" id="bLie">Accuse<small>Risky</small></button>
-    <button class="btn" id="bPass">Say nothing<small>Let them go</small></button>
-  </div>
-
-  <div class="screen" id="title">
-    <h1>LA MASCHERA NERA</h1>
-    <div class="sub">Someone in this room is lying</div>
-    <div class="body">
-      Venezia, the last night of Carnival. Every guest wears a mask,
-      so you must read them <em>by their words</em>.<br><br>
-      Each guest asks you a question and answers yours.
-      One of them is <b>lying</b> — catch the tell before you answer,
-      or accuse the wrong mask and lose the room.
+    <div class="screen" id="title">
+      <h1>ACQUA ALTA</h1>
+      <div class="sub">Save them before the water</div>
+      <div class="body">
+        Venezia. The tide comes every night, and it takes whoever is still outside.<br><br>
+        Your gondola holds <em>three</em>. There are <em>six</em> people waiting.<br><br>
+        Row to them. Decide who lives. The stars you earn stay with you.
+      </div>
+      <button class="big" id="startBtn">Begin</button>
     </div>
-    <button class="big" id="startBtn">Enter the ballroom</button>
-  </div>
 
-  <div class="screen hide" id="over">
-    <h1 id="overT">MASKS FALL</h1>
-    <div class="sub" id="overS"></div>
-    <div class="body" id="overB"></div>
-    <button class="big" id="againBtn">Another night</button>
+    <div class="screen hide" id="levelsScreen">
+      <h1 style="font-size:clamp(20px,6vw,32px)">THE NIGHTS</h1>
+      <div class="sub">Choose a night</div>
+      <div id="levels"></div>
+      <button class="big" id="backBtn">Back</button>
+    </div>
+
+    <div class="screen hide" id="result">
+      <h1 id="resT">NIGHT I</h1>
+      <div class="sub" id="resS"></div>
+      <div id="resStars" style="font-size:42px;color:var(--gold);letter-spacing:6px;margin-top:16px"></div>
+      <div class="body" id="resB"></div>
+      <button class="big" id="nextBtn">Next night</button>
+      <button class="big" id="reBtn" style="margin-top:10px;border-color:rgba(217,164,65,.4)">Try again</button>
+    </div>
   </div>
 </div>
 
 <script>
 "use strict";
 /* ============================================================
-   LA MASCHERA NERA — social deduction in one screen
-   Venice Game Jam · Theme: privacy by default (masks, secrets)
+   ACQUA ALTA — Venice Game Jam
+   10 levels · 6 people per night · boat holds 3 · 1–3 stars
    ============================================================ */
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d');
+const DPR=Math.min(devicePixelRatio||1,2);
 
-const $ = id => document.getElementById(id);
-
-/* ---------- content data ---------- */
-const MASKS = [
-  {file:'mask_01.png', name:'The Plague Doctor'},
-  {file:'mask_02.png', name:'The Moon'},
-  {file:'mask_03.png', name:'The Gilded Cat'},
-  {file:'mask_04.png', name:'The Drowned Sailor'},
-  {file:'mask_05.png', name:'The Bauta'},
-  {file:'mask_06.png', name:'The Moretta'},
-  {file:'mask_07.png', name:'The Harlequin'},
-  {file:'mask_08.png', name:'The Colombina'},
-  {file:'mask_09.png', name:'The Red Jester'},
-  {file:'mask_10.png', name:'The Silent Nun'},
-  {file:'mask_11.png', name:'The Merchant'},
-  {file:'mask_12.png', name:'The Star'},
-  {file:'mask_13.png', name:'The Water Carrier'},
-  {file:'mask_14.png', name:'The Gondolier'},
-  {file:'mask_15.png', name:'The Snake'},
-  {file:'mask_16.png', name:'The Bell Ringer'},
-  {file:'mask_17.png', name:'The Widow'},
-  {file:'mask_18.png', name:'The Cardinal'},
-  {file:'mask_19.png', name:'The Glassblower'},
-  {file:'mask_20.png', name:'The Heretic'},
-  {file:'mask_21.png', name:'The Twin'},
-  {file:'mask_22.png', name:'The Fiddler'},
-  {file:'mask_23.png', name:'The Silent Child'},
-  {file:'mask_24.png', name:'The Last Guest'},
+/* ---------- level definitions: rising tide speed & boat capacity ---------- */
+const LEVELS=[
+  {night:1,  people:5, slots:3, tideSpeed:0.055, walk:78,  par:[2,4,5]},
+  {night:2,  people:6, slots:3, tideSpeed:0.065, walk:74,  par:[2,4,6]},
+  {night:3,  people:6, slots:3, tideSpeed:0.078, walk:70,  par:[3,5,6]},
+  {night:4,  people:7, slots:3, tideSpeed:0.090, walk:66,  par:[3,5,7]},
+  {night:5,  people:7, slots:2, tideSpeed:0.082, walk:64,  par:[2,4,6]},
+  {night:6,  people:8, slots:3, tideSpeed:0.105, walk:60,  par:[4,6,8]},
+  {night:7,  people:8, slots:2, tideSpeed:0.098, walk:58,  par:[3,5,7]},
+  {night:8,  people:9, slots:3, tideSpeed:0.118, walk:56,  par:[4,7,9]},
+  {night:9,  people:9, slots:2, tideSpeed:0.112, walk:54,  par:[3,6,8]},
+  {night:10, people:10, slots:3, tideSpeed:0.132, walk:52, par:[5,8,10]},
 ];
 
-/* questions the guest asks YOU, and the possible answers */
-const PROMPTS = [
-  {q:'What did you see in the canal tonight?', a:['Nothing. The water was black.','A body, drifting.','Only my own reflection.','A letter, floating.']},
-  {q:'Where were you when the bell rang twice?', a:['In the chapel.','Below, in the cellar.','On the balcony, alone.','I was asleep.']},
-  {q:'Who invited you to this masquerade?', a:['The Doge himself.','A sealed letter.','No one. I simply came.','A friend who is now dead.']},
-  {q:'Do you know the woman in the red mask?', a:['She is my sister.','I have never seen her.','She owes me money.','She died last winter.']},
-  {q:'Why do you keep your gloves on?', a:['My hands are cold.','I burned them.','I never take them off.','Ask me something else.']},
-  {q:'What is behind the door on the third floor?', a:['A library.','Nothing but dust.','A room I do not enter.','How would I know?']},
-  {q:'Have you ever taken a life?', a:['Once, in the war.','Never.','That is not a polite question.','Which life?']},
-  {q:'What did the letter say?', a:['I never read it.','It said: come alone.','It burned before I finished.','There was no letter.']},
-];
-
-/* the "tell" lines — only the liar says these, and they contradict the paint */
-const TELLS = [
-  'Your hands are shaking. Mine are not.',
-  'You said the water was black. It was red tonight.',
-  'Funny — you say you were in the chapel, but your shoes are dry.',
-  'You keep looking at the door behind me.',
-  'Your glove is wet. You have been in the canal.',
-  'You smell of wax. You have been writing letters.',
-  'You answered before I finished the question. Twice.',
-  'No one came with a sealed letter. I wrote none.',
-];
-
-/* truthful fluff lines (no tell) */
-const FLUFF = [
-  'I only came for the wine, honestly.',
-  'The masks make everyone braver than they are.',
-  'They say the water will rise again before dawn.',
-  'I have not slept since Tuesday.',
-  'If I were lying, would I tell you so plainly?',
-  'My cousin owes me a boat.',
-  'The music is worse than last year.',
-  'Do not trust the one who never speaks.',
-  'I paid a fortune for this mask. Useless.',
-  'Every year someone drowns. Every year nobody looks.',
+/* ---------- people ---------- */
+const PEOPLE=[
+  {name:'Marta',   role:'the weaver',   coat:'#C97B4A', hat:'#8B4A3B'},
+  {name:'Aldo',    role:'the baker',    coat:'#D9A441', hat:'#F2E8D5'},
+  {name:'Lucia',   role:'the widow',    coat:'#5C6B8A', hat:'#2A3448'},
+  {name:'Nico',    role:'the boy',      coat:'#7FC8B9', hat:'#4A9E8E'},
+  {name:'Beppo',   role:'the fisherman',coat:'#4E7A8C', hat:'#2E4E5C'},
+  {name:'Chiara',  role:'the nun',      coat:'#E8E2D4', hat:'#B8AE9C'},
+  {name:'Tullio',  role:'the glassman', coat:'#B03A3A', hat:'#7A2626'},
+  {name:'Elena',   role:'the singer',   coat:'#B87FA8', hat:'#8A5A7C'},
+  {name:'Giorgio', role:'the priest',   coat:'#2E3A4C', hat:'#E6DFCE'},
+  {name:'Rosa',    role:'the cook',     coat:'#C9A227', hat:'#8F7318'},
 ];
 
 /* ---------- state ---------- */
-const S = {
-  night:1, nightMax:4, trust:3, seen:0, caught:0, wrong:0,
-  guest:null, isLiar:false, tell:null, prompt:null,
-  busy:false, running:false, scanUsed:false,
-  log:[],
+const S={
+  levelIdx:0, level:null, running:false,
+  tide:0, phase:'row',        // 'row' | 'flood' | 'done'
+  boat:{x:0,y:0,vx:0,vy:0,angle:-Math.PI/2},
+  people:[], aboard:[], saved:0,
+  cam:{x:0,y:0,zoom:1},
+  t:0, timer:0,
+  stars:{},   // levelIdx -> 1..3
+  target:null,
 };
 
-/* ---------- dom ---------- */
-const faceEl=$('face'), sayEl=$('say'), whoEl=$('who'), scanEl=$('scan'),
-      stampEl=$('stamp'), toastEl=$('toast'), suspEl=$('susp'),
-      trustEl=$('trustVal'), nightEl=$('nightNo');
-
-let toastT=null;
-function toast(msg,ms=1900){
-  toastEl.textContent=msg; toastEl.classList.add('on');
-  clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('on'),ms);
-}
-function stamp(txt){
-  stampEl.textContent=txt; stampEl.classList.add('on');
-  setTimeout(()=>stampEl.classList.remove('on'),900);
-}
-
-function updateHud(){
-  nightEl.textContent=['I','II','III','IV','V'][S.night-1]||'I';
-  trustEl.textContent=S.trust;
-  trustEl.style.color = S.trust<=1 ? '#E05C4B' : S.trust===2 ? '#D9A441' : '#7FC8B9';
-  suspEl.innerHTML='';
-  const total=S.nightMax;
-  for(let i=0;i<total;i++){
-    const d=document.createElement('div');
-    d.className='pip'+(i<(S.caught) ? ' on':'');
-    suspEl.appendChild(d);
-  }
-}
+const W={w:1800,h:1400};
 
 /* ---------- audio ---------- */
 const AUD={ctx:null,master:null,b:{},files:{
-  ambient:'assets/audio/ambient_water_180.mp3',
+  amb:'assets/audio/ambient_water_180.mp3',
   drone:'assets/audio/drone_night_240.mp3',
   bell:'assets/audio/bell_marco.mp3',
+  splash:'assets/audio/sfx_splash.mp3',
   click:'assets/audio/sfx_click.mp3',
   chime:'assets/audio/sfx_chime.mp3',
-  splash:'assets/audio/sfx_splash.mp3',
 }};
 async function initAudio(){
   if(AUD.ctx) return;
@@ -278,188 +209,452 @@ async function initAudio(){
   }
 }
 function sfx(k,g=.6,r=1){
-  if(!AUD.ctx||!AUD.b[k]) return;
+  if(!AUD.ctx||!AUD.b[k])return;
   const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b[k]; s.playbackRate.value=r;
   const gn=AUD.ctx.createGain(); gn.gain.value=g;
   s.connect(gn).connect(AUD.master); s.start();
 }
 let amb=null;
 function startLoops(){
-  if(!AUD.ctx) return;
-  if(!amb&&AUD.b.ambient){
-    const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b.ambient; s.loop=true;
-    const g=AUD.ctx.createGain(); g.gain.value=.16;
-    s.connect(g).connect(AUD.master); s.start(); amb={s,g};
+  if(!AUD.ctx||amb) return;
+  if(AUD.b.amb){const s=AUD.ctx.createBufferSource();s.buffer=AUD.b.amb;s.loop=true;
+    const g=AUD.ctx.createGain();g.gain.value=.20;s.connect(g).connect(AUD.master);s.start();amb={s,g};}
+  if(AUD.b.drone){const s=AUD.ctx.createBufferSource();s.buffer=AUD.b.drone;s.loop=true;
+    const g=AUD.ctx.createGain();g.gain.value=.13;s.connect(g).connect(AUD.master);s.start();amb.d={s,g};}
+}
+
+/* ---------- level build ---------- */
+function buildLevel(idx){
+  const L=LEVELS[idx];
+  S.levelIdx=idx; S.level=L;
+  S.tide=0; S.phase='row'; S.saved=0; S.aboard=[]; S.timer=0;
+  S.boat.x=W.w*0.5; S.boat.y=W.h*0.86; S.boat.vx=S.boat.vy=0; S.boat.angle=-Math.PI/2;
+  S.cam.x=S.boat.x; S.cam.y=S.boat.y;
+
+  const pool=[...PEOPLE].sort(()=>Math.random()-0.5).slice(0,L.people);
+  S.people=pool.map((p,i)=>{
+    const a=(i/L.people)*Math.PI*2 + Math.random()*0.5;
+    const rad=Math.min(W.w,W.h)*(0.20+Math.random()*0.20);
+    return {
+      ...p, id:i,
+      x:W.w/2+Math.cos(a)*rad,
+      y:W.h/2+Math.sin(a)*rad*0.75,
+      picked:false, lost:false, bob:Math.random()*6.28, wave:Math.random()*6.28,
+    };
+  });
+  S.target=null;
+  renderCabin();
+  $('lvl').textContent=L.night;
+  $('tideLbl').textContent='Water rising';
+  promptMsg(`Night ${L.night} — ${L.people} waiting, ${L.slots} seats`,2600);
+}
+
+/* ---------- draw a little person (used in world AND in cabin card) ---------- */
+function drawPerson(g, p, scale, t, opts={}){
+  const s=scale;
+  g.save();
+  g.translate(0,0);
+  // shadow
+  g.globalAlpha=0.35;
+  g.fillStyle='#000';
+  g.beginPath(); g.ellipse(0, 20*s, 15*s, 5*s, 0,0,7); g.fill();
+  g.globalAlpha=1;
+
+  const bob=Math.sin(t*1.6+p.bob)*1.6*s;
+  g.translate(0, bob);
+
+  // coat
+  g.fillStyle=p.coat;
+  g.beginPath();
+  g.moveTo(-11*s,-2*s); g.lineTo(11*s,-2*s);
+  g.lineTo(13*s,20*s); g.lineTo(-13*s,20*s);
+  g.closePath(); g.fill();
+  // shoulders
+  g.beginPath(); g.arc(0,-2*s,11*s,Math.PI,Math.PI*2); g.fill();
+  // head
+  g.fillStyle='#E8C9A8';
+  g.beginPath(); g.arc(0,-13*s,7.5*s,0,7); g.fill();
+  // hat / hood
+  g.fillStyle=p.hat;
+  g.beginPath(); g.arc(0,-15*s,8.2*s,Math.PI,Math.PI*2); g.fill();
+  g.fillRect(-8.2*s,-15*s,16.4*s,2.6*s);
+  // eyes
+  if(scale>0.9){
+    g.fillStyle='#2A2018';
+    g.beginPath(); g.arc(-2.6*s,-12.6*s,1.1*s,0,7); g.fill();
+    g.beginPath(); g.arc( 2.6*s,-12.6*s,1.1*s,0,7); g.fill();
   }
-  if(AUD.b.drone && !amb.drone){
-    const s=AUD.ctx.createBufferSource(); s.buffer=AUD.b.drone; s.loop=true;
-    const g=AUD.ctx.createGain(); g.gain.value=.11;
-    s.connect(g).connect(AUD.master); s.start(); amb.drone={s,g};
+  // lantern in hand
+  const swing=Math.sin(t*3+p.wave)*0.22;
+  g.save();
+  g.translate(13*s, 6*s);
+  g.rotate(swing);
+  g.strokeStyle=p.coat; g.lineWidth=2.5*s;
+  g.beginPath(); g.moveTo(0,-6*s); g.lineTo(0,0); g.stroke();
+  g.fillStyle='#FFD98A';
+  g.beginPath(); g.arc(0,3*s,3.4*s,0,7); g.fill();
+  g.globalAlpha=0.45;
+  g.beginPath(); g.arc(0,3*s,9*s,0,7); g.fill();
+  g.globalAlpha=1;
+  g.restore();
+
+  // waving arm if calling for help
+  if(opts.calling && !opts.aboard){
+    const wave=Math.sin(t*5+p.wave)*0.5;
+    g.save();
+    g.translate(-11*s,-2*s);
+    g.rotate(-1.0+wave);
+    g.strokeStyle=p.coat; g.lineWidth=4.5*s; g.lineCap='round';
+    g.beginPath(); g.moveTo(0,0); g.lineTo(0,-13*s); g.stroke();
+    g.fillStyle='#E8C9A8';
+    g.beginPath(); g.arc(0,-14*s,2.6*s,0,7); g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+
+/* ---------- cabin strip (who is aboard) ---------- */
+function renderCabin(){
+  const el=$('cabin'); el.innerHTML='';
+  const slots=S.level?S.level.slots:3;
+  for(let i=0;i<slots;i++){
+    const p=S.aboard[i];
+    const d=document.createElement('div');
+    d.className='slot '+(p?'filled':'empty');
+    if(p){
+      const c=document.createElement('canvas');
+      c.width=120; c.height=140;
+      const g=c.getContext('2d');
+      g.scale(2,2); g.translate(30,60);
+      drawPerson(g,p,1.05,S.t,{aboard:true});
+      d.appendChild(c);
+      const nm=document.createElement('div');
+      nm.className='nm'; nm.textContent=p.name;
+      d.appendChild(nm);
+    } else {
+      const c=document.createElement('canvas');
+      c.width=120;c.height=140;
+      const g=c.getContext('2d');
+      g.strokeStyle='rgba(217,164,65,.3)'; g.setLineDash([4,5]);
+      g.strokeRect(24,34,72,72);
+      d.appendChild(c);
+      const nm=document.createElement('div');
+      nm.className='nm'; nm.textContent='empty';
+      d.appendChild(nm);
+    }
+    el.appendChild(d);
   }
 }
 
-/* ---------- game ---------- */
-function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
-
-function nextGuest(){
-  S.busy=false; S.scanUsed=false;
-  scanEl.classList.remove('active');
-  faceEl.classList.remove('sus');
-
-  const mask = pick(MASKS);
-  S.guest = mask;
-  S.isLiar = Math.random() < 0.55;
-  S.tell = pick(TELLS);
-  S.prompt = pick(PROMPTS);
-
-  faceEl.src = 'assets/props/' + mask.file;
-  faceEl.style.opacity = '0';
-  setTimeout(()=>{ faceEl.style.opacity='1'; }, 120);
-  whoEl.textContent = mask.name;
-
-  const line = S.isLiar ? S.tell : pick(FLUFF);
-  typeLine(line);
-
-  setButtons(true);
-  updateHud();
+/* ---------- prompt ---------- */
+let promptT=null;
+function promptMsg(txt,ms=2000){
+  const el=$('prompt'); el.innerHTML=txt; el.classList.add('on');
+  clearTimeout(promptT); promptT=setTimeout(()=>el.classList.remove('on'),ms);
 }
 
-function typeLine(text){
-  sayEl.innerHTML='';
-  let i=0;
-  clearInterval(S._typer);
-  S._typer = setInterval(()=>{
-    if(i>=text.length){ clearInterval(S._typer); return; }
-    sayEl.textContent = text.slice(0, ++i);
-  }, 14);
-}
+/* ---------- boat / input ---------- */
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;});
+cv.addEventListener('pointerdown',e=>{
+  if(!S.running) return;
+  const z=S.cam.zoom;
+  S.target={x:S.cam.x+(e.clientX-innerWidth/2)/z, y:S.cam.y+(e.clientY-innerHeight/2)/z};
+});
 
-function setButtons(on){
-  $('bScan').disabled = !on || S.scanUsed;
-  $('bTruth').disabled = !on;
-  $('bLie').disabled = !on;
-  $('bPass').disabled = !on;
-}
-
-function scan(){
-  if(S.scanUsed||S.busy) return;
-  S.scanUsed=true; S.busy=true;
-  setButtons(false);
-  scanEl.classList.add('active');
-  sfx('click',.5,1.1);
-
-  const suspicious = S.isLiar ? (Math.random()<0.72) : (Math.random()<0.12);
-  setTimeout(()=>{
-    if(suspicious) faceEl.classList.add('sus');
-    scanEl.classList.remove('active');
-    S.busy=false;
-    S.seen++;
-    setButtons(true);
-    $('bScan').disabled = true;
-    toast(suspicious
-      ? 'The mask is not quite straight. Something underneath.'
-      : 'Nothing. Just a mask, breathing too evenly.');
-  }, 900);
-}
-
-function accuse(){
-  if(S.busy) return;
-  S.busy=true; setButtons(false);
-  sfx('splash',.7,.9);
-  if(S.isLiar){
-    stamp('CAUGHT');
-    S.caught++; S.trust=Math.min(5,S.trust+1);
-    toast('They were lying. The room saw it.');
-    sfx('chime',.7);
-  } else {
-    stamp('INNOCENT');
-    S.wrong++; S.trust--;
-    toast('An innocent. The room goes cold.');
-    sfx('bell',.6,.8);
+function updateBoat(dt){
+  const b=S.boat;
+  let ax=0,ay=0;
+  if(keys['a']||keys['arrowleft'])ax-=1;
+  if(keys['d']||keys['arrowright'])ax+=1;
+  if(keys['w']||keys['arrowup'])ay-=1;
+  if(keys['s']||keys['arrowdown'])ay+=1;
+  if(ax||ay) S.target=null;
+  else if(S.target){
+    const dx=S.target.x-b.x, dy=S.target.y-b.y, d=Math.hypot(dx,dy);
+    if(d>16){ax=dx/d;ay=dy/d;} else S.target=null;
   }
-  updateHud();
-  setTimeout(afterRound, 1400);
-}
+  const acc=1900, drag=3.4, maxV=S.level.walk*5.2;
+  b.vx+=ax*acc*dt; b.vy+=ay*acc*dt;
+  b.vx-=b.vx*drag*dt; b.vy-=b.vy*drag*dt;
+  const sp=Math.hypot(b.vx,b.vy);
+  if(sp>maxV){b.vx=b.vx/sp*maxV;b.vy=b.vy/sp*maxV;}
+  if(sp>10) b.angle=Math.atan2(b.vy,b.vx)+Math.PI/2;
+  b.x+=b.vx*dt; b.y+=b.vy*dt;
+  b.x=Math.max(50,Math.min(W.w-50,b.x));
+  b.y=Math.max(50,Math.min(W.h-50,b.y));
 
-function honest(){
-  if(S.busy) return;
-  S.busy=true; setButtons(false);
-  sfx('click',.45,1.0);
-  if(S.isLiar){
-    // the liar slips away — they got away with it
-    toast('You answer honestly. They nod, and vanish into the crowd.');
-    S.trust--;
-  } else {
-    toast('They seem relieved to be trusted.');
-    S.trust=Math.min(5,S.trust+2);
+  // pick up anyone you touch
+  for(const p of S.people){
+    if(p.picked||p.lost) continue;
+    if(Math.hypot(p.x-b.x,p.y-b.y)<62){
+      if(S.aboard.length<S.level.slots){
+        p.picked=true; S.aboard.push(p); S.saved=S.aboard.length;
+        sfx('chime',.6); renderCabin();
+        promptMsg(`${p.name} ${p.role} — aboard`,1200);
+      } else {
+        if(!p._warned){ p._warned=true; sfx('click',.35,0.7);
+          promptMsg('The gondola is full. Someone must be left.',1600); }
+      }
+    }
   }
-  updateHud();
-  setTimeout(afterRound, 1300);
 }
 
-function pass(){
-  if(S.busy) return;
-  S.busy=true; setButtons(false);
-  toast('You say nothing. The mask turns away.');
-  setTimeout(afterRound, 1000);
+/* ---------- tide ---------- */
+function updateTide(dt){
+  const L=S.level;
+  if(S.phase!=='row') return;
+  S.tide=Math.min(1, S.tide+dt*L.tideSpeed);
+  $('tideFill').style.width=Math.round(S.tide*100)+'%';
+  if(S.tide>0.72) $('tideLbl').textContent='The water is here';
+  if(S.tide>=1){ flood(); }
 }
 
-function afterRound(){
-  if(S.trust<=0){ gameOver('trust'); return; }
-  S.night++;
-  if(S.night>S.nightMax){ gameOver('done'); return; }
-  updateHud();
-  nextGuest();
+function flood(){
+  S.phase='flood';
+  sfx('splash',.9,.75);
+  for(const p of S.people) if(!p.picked) p.lost=true;
+  setTimeout(()=>finishLevel(),1500);
 }
 
-function gameOver(reason){
-  S.running=false;
-  const caught=S.caught, wrong=S.wrong;
-  let title, sub, body;
-  if(reason==='trust'){
-    title='THE ROOM TURNS AWAY';
-    sub=`${caught} liar${caught===1?'':'s'} caught · but trust broke`;
-    body='You accused too wildly. In Venice a bad accusation is worse than a lie — the masks close ranks and you are shown the door.';
-  } else if(wrong===0 && caught>=3){
-    title='THE MASK FALLS';
-    sub=`${caught} liars caught · no mistakes`;
-    body='Not one wrong accusation. The last liar unmasks herself before the dawn bells and asks how you knew. You do not tell her.';
-  } else if(caught>=2){
-    title='DAWN OVER THE LAGOON';
-    sub=`${caught} liars caught · ${wrong} innocents accused`;
-    body='Carnival ends. Some of the guilty walk home free, and one innocent will not speak to you again. That is Venice.';
-  } else {
-    title='THE LIARS GO FREE';
-    sub=`${caught} caught · ${wrong} wrong accusations`;
-    body='Every mask leaves with its secret intact. You learned their faces and nothing else.';
+/* ---------- finish ---------- */
+function finishLevel(){
+  S.running=false; S.phase='done';
+  const L=S.level;
+  const n=S.saved;
+  let stars=0;
+  if(n>=L.par[2]) stars=3;
+  else if(n>=L.par[1]) stars=2;
+  else if(n>=L.par[0]) stars=1;
+
+  const prev=S.stars[S.levelIdx]||0;
+  if(stars>prev) S.stars[S.levelIdx]=stars;
+
+  $('resT').textContent=`NIGHT ${['I','II','III','IV','V','VI','VII','VIII','IX','X'][L.night-1]}`;
+  $('resS').textContent=`${n} of ${L.people} reached the boat`;
+  $('resStars').textContent = '★'.repeat(stars)+'☆'.repeat(3-stars);
+  $('resB').innerHTML = stars===3
+    ? 'Every seat filled. The city will remember this night.'
+    : stars===2
+      ? 'Most of them made it. Someone is still out there, in the dark water.'
+      : stars===1
+        ? 'The water took more than it should have.'
+        : 'No one. The gondola came back empty.';
+
+  const last = S.levelIdx>=LEVELS.length-1;
+  $('nextBtn').textContent = last?'See the nights':'Next night';
+  $('nextBtn').style.display = stars>0 ? 'inline-block':'none';
+  $('result').classList.remove('hide');
+  if(stars>0) sfx('chime',.75);
+}
+
+/* ---------- overlays ---------- */
+function renderLevels(){
+  const el=$('levels'); el.innerHTML='';
+  LEVELS.forEach((L,i)=>{
+    const d=document.createElement('div');
+    const unlocked = i===0 || (S.stars[i-1]||0)>0;
+    d.className='lv'+(unlocked?'':' locked')+((S.stars[i]||0)>0?' done':'');
+    const st=S.stars[i]||0;
+    d.innerHTML=`<div>${L.night}</div><div class="st">${'★'.repeat(st)}</div>`;
+    if(unlocked) d.onclick=()=>{ $('levelsScreen').classList.add('hide'); playLevel(i); };
+    el.appendChild(d);
+  });
+}
+
+function playLevel(i){
+  $('result').classList.add('hide');
+  $('levelsScreen').classList.add('hide');
+  $('title').classList.add('hide');
+  buildLevel(i);
+  S.running=true;
+  if(AUD.ctx&&AUD.ctx.state==='suspended') AUD.ctx.resume();
+  startLoops();
+}
+
+/* ---------- render ---------- */
+let wp=0;
+function draw(){
+  const z=S.cam.zoom;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#06161F'; ctx.fillRect(0,0,innerWidth,innerHeight);
+
+  // camera
+  const ph=innerHeight*0.44;   // boat sits a bit high so the water band shows below
+  ctx.translate(innerWidth/2, ph);
+  ctx.scale(z,z);
+  ctx.translate(-S.cam.x,-S.cam.y);
+
+  // lagoon base
+  const bg=ctx.createRadialGradient(W.w/2,W.h/2,80,W.w/2,W.h/2,Math.max(W.w,W.h)*0.75);
+  bg.addColorStop(0,'#123F4E'); bg.addColorStop(1,'#06181F');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W.w,W.h);
+
+  // stone islands (venetian blocks) so it reads as a city
+  const BL=110;
+  ctx.save();
+  ctx.globalAlpha=0.5;
+  for(let gy=0;gy<Math.ceil(W.h/BL);gy++){
+    for(let gx=0;gx<Math.ceil(W.w/BL);gx++){
+      const seed=((gx*73+gy*151)%100)/100;
+      if(seed>0.55) continue;
+      const px=gx*BL+8, py=gy*BL+8;
+      ctx.fillStyle= seed>0.42?'#5C5044':'#6B5D4E';
+      ctx.beginPath();
+      ctx.roundRect(px,py,BL-22,BL-22,5);
+      ctx.fill();
+      ctx.fillStyle='#8A5A44';
+      ctx.beginPath(); ctx.roundRect(px+14,py+14,BL-50,BL-50,3); ctx.fill();
+    }
   }
-  $('overT').textContent=title;
-  $('overS').textContent=sub;
-  $('overB').textContent=body;
-  $('over').classList.remove('hide');
-  sfx('bell',.55);
+  ctx.restore();
+
+  // TIDE: fills the world from below
+  const waterY = W.h*(1-S.tide*1.05);
+  if(S.tide>0.001){
+    const wg=ctx.createLinearGradient(0,waterY,0,W.h);
+    wg.addColorStop(0,'rgba(160,228,240,.82)');
+    wg.addColorStop(0.05,'rgba(48,132,152,.94)');
+    wg.addColorStop(0.4,'rgba(10,44,58,.99)');
+    wg.addColorStop(1,'rgba(3,14,20,1)');
+    ctx.fillStyle=wg;
+    ctx.beginPath();
+    ctx.moveTo(0,W.h); ctx.lineTo(0,waterY);
+    for(let x=0;x<=W.w;x+=18){
+      const y=waterY+Math.sin(x*0.014+wp*1.8)*9+Math.sin(x*0.037-wp*2.4)*5;
+      ctx.lineTo(x,y);
+    }
+    ctx.lineTo(W.w,W.h); ctx.closePath(); ctx.fill();
+
+    // foam
+    ctx.strokeStyle='rgba(226,250,255,.9)'; ctx.lineWidth=3;
+    ctx.beginPath();
+    for(let x=0;x<=W.w;x+=9){
+      const y=waterY+Math.sin(x*0.014+wp*1.8)*9+Math.sin(x*0.037-wp*2.4)*5;
+      x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+
+  // people
+  for(const p of S.people){
+    if(p.picked) continue;
+    const drowned = S.tide>0.001 && p.y>waterY;
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    if(drowned){
+      ctx.globalAlpha=0.35;
+      drawPerson(ctx,p,1.25,S.t,{});
+      ctx.globalAlpha=1;
+      ctx.fillStyle='rgba(224,92,75,.0)';
+    } else {
+      // lantern halo
+      const hg=ctx.createRadialGradient(0,0,4,0,0,64);
+      hg.addColorStop(0,'rgba(255,214,140,.22)');
+      hg.addColorStop(1,'rgba(255,214,140,0)');
+      ctx.fillStyle=hg; ctx.beginPath(); ctx.arc(0,0,64,0,7); ctx.fill();
+      drawPerson(ctx,p,1.25,S.t,{calling:true});
+      // name tag
+      if(z>0.9){
+        ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+        ctx.textAlign='center';
+        ctx.fillStyle='rgba(4,18,26,.72)';
+        const tw=ctx.measureText(p.name).width;
+        ctx.fillRect(-tw/2-5,-46,tw+10,15);
+        ctx.fillStyle='#F6EEDC';
+        ctx.fillText(p.name,0,-35);
+      }
+    }
+    ctx.restore();
+  }
+
+  // boat
+  const b=S.boat;
+  ctx.save();
+  ctx.translate(b.x,b.y);
+  const sp=Math.hypot(b.vx,b.vy);
+  if(sp>40){
+    ctx.globalAlpha=Math.min(.5,sp/600);
+    ctx.strokeStyle='#D6F4FA'; ctx.lineWidth=3;
+    for(let i=1;i<=3;i++){
+      ctx.beginPath(); ctx.arc(0,0,16+i*10,b.angle+2.2,b.angle+4.1); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
+  ctx.rotate(b.angle);
+  ctx.beginPath();
+  ctx.moveTo(0,-34); ctx.quadraticCurveTo(17,-6,15,20);
+  ctx.quadraticCurveTo(0,34,-15,20); ctx.quadraticCurveTo(-17,-6,0,-34);
+  ctx.closePath();
+  ctx.fillStyle='#1A120C'; ctx.fill();
+  ctx.strokeStyle='#D9A441'; ctx.lineWidth=2.4; ctx.stroke();
+  // seats with passengers (mini)
+  for(let i=0;i<(S.level?S.level.slots:3);i++){
+    const yy=-8+i*13;
+    ctx.beginPath(); ctx.arc(0,yy,4,0,7);
+    ctx.fillStyle = i<S.aboard.length ? '#D9A441' : 'rgba(255,255,255,.12)';
+    ctx.fill();
+  }
+  ctx.fillStyle='#C8D2D8';
+  ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(4,-45); ctx.lineTo(-2,-34); ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  // boat lantern
+  const lg=ctx.createRadialGradient(b.x,b.y,8,b.x,b.y,200);
+  lg.addColorStop(0,'rgba(255,206,120,.22)'); lg.addColorStop(1,'rgba(255,206,120,0)');
+  ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(b.x,b.y,200,0,7); ctx.fill();
+
+  // vignette in screen space
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const vg=ctx.createRadialGradient(innerWidth/2,innerHeight/2,Math.min(innerWidth,innerHeight)*0.22,
+                                    innerWidth/2,innerHeight/2,Math.max(innerWidth,innerHeight)*0.78);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.6)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,innerWidth,innerHeight);
 }
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+  let dt=(now-last)/1000; last=now;
+  if(!isFinite(dt)||dt<=0) dt=1/60;
+  dt=Math.min(dt,0.05);
+  S.t+=dt; wp+=dt;
+
+  if(S.running){
+    updateBoat(dt);
+    updateTide(dt);
+    S.cam.x+=(S.boat.x-S.cam.x)*0.12;
+    S.cam.y+=(S.boat.y-S.cam.y)*0.12;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function resize(){
+  cv.width=innerWidth*DPR; cv.height=innerHeight*DPR;
+  cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
+  S.cam.zoom=Math.max(0.85,Math.min(2.0,Math.min(innerWidth,innerHeight)/560));
+}
+addEventListener('resize',resize);
 
 /* ---------- wire ---------- */
-$('bScan').onclick=scan;
-$('bTruth').onclick=honest;
-$('bLie').onclick=accuse;
-$('bPass').onclick=pass;
-
-async function start(){
+$('startBtn').onclick=()=>{
   $('title').classList.add('hide');
-  $('over').classList.add('hide');
-  S.night=1; S.trust=3; S.seen=0; S.caught=0; S.wrong=0; S.running=true;
-  updateHud();
-  await initAudio(); startLoops();
-  if(AUD.ctx&&AUD.ctx.state==='suspended') AUD.ctx.resume();
-  nextGuest();
-}
-$('startBtn').onclick=start;
-$('againBtn').onclick=start;
+  renderLevels();
+  $('levelsScreen').classList.remove('hide');
+  initAudio();
+};
+$('backBtn').onclick=()=>{ $('levelsScreen').classList.add('hide'); $('title').classList.remove('hide'); };
+$('nextBtn').onclick=()=>{
+  $('result').classList.add('hide');
+  if(S.levelIdx>=LEVELS.length-1){ renderLevels(); $('levelsScreen').classList.remove('hide'); }
+  else playLevel(S.levelIdx+1);
+};
+$('reBtn').onclick=()=>{ $('result').classList.add('hide'); playLevel(S.levelIdx); };
 
-/* preload masks */
-MASKS.forEach(m=>{ const i=new Image(); i.src='assets/props/'+m.file; });
+resize();
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
