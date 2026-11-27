@@ -631,7 +631,7 @@ function draw(){
   ctx.rotate(b.angle);
   // --- voxel ferryman: real rowing animation ---
   if(MASCOT.complete && MASCOT.naturalWidth){
-    const bw=112, bh=bw*(MASCOT.height/MASCOT.width);
+    const bw=132, bh=bw*(MASCOT.height/MASCOT.width);
     const tt = S.t || (performance.now()/1000);
     const spd = Math.hypot(b.vx||0, b.vy||0);
     // stroke rate: fast when moving, slow idle breathe
