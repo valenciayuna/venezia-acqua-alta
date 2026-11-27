@@ -150,16 +150,16 @@ const DPR=Math.min(devicePixelRatio||1,2);
 
 /* ---------- level definitions: rising tide speed & boat capacity ---------- */
 const LEVELS=[
-  {night:1,  people:5, slots:3, tideSpeed:0.055, walk:78,  par:[2,4,5]},
-  {night:2,  people:6, slots:3, tideSpeed:0.065, walk:74,  par:[2,4,6]},
-  {night:3,  people:6, slots:3, tideSpeed:0.078, walk:70,  par:[3,5,6]},
-  {night:4,  people:7, slots:3, tideSpeed:0.090, walk:66,  par:[3,5,7]},
-  {night:5,  people:7, slots:2, tideSpeed:0.082, walk:64,  par:[2,4,6]},
-  {night:6,  people:8, slots:3, tideSpeed:0.105, walk:60,  par:[4,6,8]},
-  {night:7,  people:8, slots:2, tideSpeed:0.098, walk:58,  par:[3,5,7]},
-  {night:8,  people:9, slots:3, tideSpeed:0.118, walk:56,  par:[4,7,9]},
-  {night:9,  people:9, slots:2, tideSpeed:0.112, walk:54,  par:[3,6,8]},
-  {night:10, people:10, slots:3, tideSpeed:0.132, walk:52, par:[5,8,10]},
+  {night:1,  people:5, slots:3, tideSpeed:0.048, walk:86,  par:[1,2,3]},
+  {night:2,  people:6, slots:3, tideSpeed:0.056, walk:82,  par:[2,3,4]},
+  {night:3,  people:6, slots:3, tideSpeed:0.066, walk:78,  par:[2,3,5]},
+  {night:4,  people:7, slots:3, tideSpeed:0.076, walk:74,  par:[2,4,5]},
+  {night:5,  people:7, slots:2, tideSpeed:0.070, walk:72,  par:[2,3,4]},
+  {night:6,  people:8, slots:3, tideSpeed:0.088, walk:68,  par:[3,5,6]},
+  {night:7,  people:8, slots:2, tideSpeed:0.082, walk:66,  par:[2,3,4]},
+  {night:8,  people:9, slots:3, tideSpeed:0.100, walk:62,  par:[3,5,7]},
+  {night:9,  people:9, slots:2, tideSpeed:0.094, walk:60,  par:[2,4,4]},
+  {night:10, people:10, slots:3, tideSpeed:0.114, walk:56, par:[4,6,8]},
 ];
 
 /* ---------- people ---------- */
@@ -176,9 +176,15 @@ const PEOPLE=[
   {name:'Rosa',    role:'the cook',     coat:'#C9A227', hat:'#8F7318'},
 ];
 
+/* ---------- map art ---------- */
+const MAPS=['assets/maps/ai_venice_1.jpg','assets/maps/ai_venice_2.jpg','assets/maps/ai_venice_3.jpg'];
+const MAPIMG=[]; MAPS.forEach(u=>{const i=new Image(); i.src=u; MAPIMG.push(i);});
+let curMap=0;
+
 /* ---------- state ---------- */
 const S={
   levelIdx:0, level:null, running:false,
+  trips:1, delivered:0, dock:{x:0,y:0},
   tide:0, phase:'row',        // 'row' | 'flood' | 'done'
   boat:{x:0,y:0,vx:0,vy:0,angle:-Math.PI/2},
   people:[], aboard:[], saved:0,
@@ -188,7 +194,7 @@ const S={
   target:null,
 };
 
-const W={w:1800,h:1400};
+const W={w:3400,h:2600};
 
 /* ---------- audio ---------- */
 const AUD={ctx:null,master:null,b:{},files:{
@@ -226,15 +232,16 @@ function startLoops(){
 /* ---------- level build ---------- */
 function buildLevel(idx){
   const L=LEVELS[idx];
+  curMap=idx%MAPS.length;
   S.levelIdx=idx; S.level=L;
   S.tide=0; S.phase='row'; S.saved=0; S.aboard=[]; S.timer=0;
-  S.boat.x=W.w*0.5; S.boat.y=W.h*0.86; S.boat.vx=S.boat.vy=0; S.boat.angle=-Math.PI/2;
+  S.boat.x=W.w*0.5; S.boat.y=W.h*0.62; S.boat.vx=S.boat.vy=0; S.boat.angle=-Math.PI/2;
   S.cam.x=S.boat.x; S.cam.y=S.boat.y;
 
   const pool=[...PEOPLE].sort(()=>Math.random()-0.5).slice(0,L.people);
   S.people=pool.map((p,i)=>{
     const a=(i/L.people)*Math.PI*2 + Math.random()*0.5;
-    const rad=Math.min(W.w,W.h)*(0.20+Math.random()*0.20);
+    const rad=Math.min(W.w,W.h)*(0.18+Math.random()*0.30);
     return {
       ...p, id:i,
       x:W.w/2+Math.cos(a)*rad,
@@ -243,6 +250,8 @@ function buildLevel(idx){
     };
   });
   S.target=null;
+  S.trips=1; S.delivered=0;
+  S.dock={x:W.w*0.5, y:W.h*0.72};
   renderCabin();
   $('lvl').textContent=L.night;
   $('tideLbl').textContent='Water rising';
@@ -385,6 +394,18 @@ function updateBoat(dt){
   b.x=Math.max(50,Math.min(W.w-50,b.x));
   b.y=Math.max(50,Math.min(W.h-50,b.y));
 
+  // unload at the dock
+  if(S.aboard.length>0 && Math.hypot(b.x-S.dock.x, b.y-S.dock.y) < 90){
+    S.delivered+=S.aboard.length;
+    S.saved=S.delivered;
+    promptMsg(`${S.aboard.length} safe. Some are still out there.`,1500);
+    sfx('chime',.8);
+    S.aboard=[]; S.trips++;
+    renderCabin();
+    // reopen a seat for the next person
+    for(const p of S.people) p._warned=false;
+  }
+
   // pick up anyone you touch
   for(const p of S.people){
     if(p.picked||p.lost) continue;
@@ -491,47 +512,49 @@ function draw(){
   bg.addColorStop(0,'#123F4E'); bg.addColorStop(1,'#06181F');
   ctx.fillStyle=bg; ctx.fillRect(0,0,W.w,W.h);
 
-  // stone islands (venetian blocks) so it reads as a city
-  const BL=110;
-  ctx.save();
-  ctx.globalAlpha=0.5;
-  for(let gy=0;gy<Math.ceil(W.h/BL);gy++){
-    for(let gx=0;gx<Math.ceil(W.w/BL);gx++){
-      const seed=((gx*73+gy*151)%100)/100;
-      if(seed>0.55) continue;
-      const px=gx*BL+8, py=gy*BL+8;
-      ctx.fillStyle= seed>0.42?'#5C5044':'#6B5D4E';
-      ctx.beginPath();
-      ctx.roundRect(px,py,BL-22,BL-22,5);
-      ctx.fill();
-      ctx.fillStyle='#8A5A44';
-      ctx.beginPath(); ctx.roundRect(px+14,py+14,BL-50,BL-50,3); ctx.fill();
-    }
-  }
-  ctx.restore();
+  // painted Venice map as the ground
+  const mi=MAPIMG[curMap];
+  if(mi && mi.complete && mi.naturalWidth){
+    ctx.globalAlpha=1;
+    ctx.imageSmoothingEnabled=true;
+    const flip = (S.levelIdx%2===1);
+    ctx.save();
+    if(flip){ ctx.translate(W.w,0); ctx.scale(-1,1); }
+    ctx.drawImage(mi,0,0,W.w,W.h);
+    ctx.restore();
+    // gentle night grade
 
-  // TIDE: fills the world from below
-  const waterY = W.h*(1-S.tide*1.05);
+    // lantern light pool so the map reads near the boat
+    const lp=ctx.createRadialGradient(S.boat.x,S.boat.y,60,S.boat.x,S.boat.y,700);
+    lp.addColorStop(0,'rgba(255,220,150,.28)');
+    lp.addColorStop(1,'rgba(255,220,150,0)');
+    ctx.fillStyle=lp; ctx.beginPath(); ctx.arc(S.boat.x,S.boat.y,700,0,7); ctx.fill();
+  } else {
+    ctx.fillStyle='#12262E'; ctx.fillRect(0,0,W.w,W.h);
+  }
+
+  // TIDE: a screen-space band rising from the bottom (map stays visible above it)
+
+  // water band in world space
+  const waterY = W.h*(1.0 - Math.max(0,(S.tide-0.12))*0.55);
   if(S.tide>0.001){
     const wg=ctx.createLinearGradient(0,waterY,0,W.h);
-    wg.addColorStop(0,'rgba(160,228,240,.82)');
-    wg.addColorStop(0.05,'rgba(48,132,152,.94)');
-    wg.addColorStop(0.4,'rgba(10,44,58,.99)');
+    wg.addColorStop(0,'rgba(150,224,238,.88)');
+    wg.addColorStop(0.045,'rgba(52,138,160,.96)');
+    wg.addColorStop(0.35,'rgba(12,48,64,.99)');
     wg.addColorStop(1,'rgba(3,14,20,1)');
     ctx.fillStyle=wg;
     ctx.beginPath();
-    ctx.moveTo(0,W.h); ctx.lineTo(0,waterY);
-    for(let x=0;x<=W.w;x+=18){
-      const y=waterY+Math.sin(x*0.014+wp*1.8)*9+Math.sin(x*0.037-wp*2.4)*5;
+    ctx.moveTo(0,W.h+10); ctx.lineTo(0,waterY);
+    for(let x=0;x<=W.w;x+=20){
+      const y=waterY+Math.sin(x*0.011+wp*1.7)*12+Math.sin(x*0.031-wp*2.2)*6;
       ctx.lineTo(x,y);
     }
-    ctx.lineTo(W.w,W.h); ctx.closePath(); ctx.fill();
-
-    // foam
-    ctx.strokeStyle='rgba(226,250,255,.9)'; ctx.lineWidth=3;
+    ctx.lineTo(W.w,W.h+10); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(232,252,255,.95)'; ctx.lineWidth=4;
     ctx.beginPath();
-    for(let x=0;x<=W.w;x+=9){
-      const y=waterY+Math.sin(x*0.014+wp*1.8)*9+Math.sin(x*0.037-wp*2.4)*5;
+    for(let x=0;x<=W.w;x+=10){
+      const y=waterY+Math.sin(x*0.011+wp*1.7)*12+Math.sin(x*0.031-wp*2.2)*6;
       x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
     }
     ctx.stroke();
@@ -609,7 +632,7 @@ function draw(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   const vg=ctx.createRadialGradient(innerWidth/2,innerHeight/2,Math.min(innerWidth,innerHeight)*0.22,
                                     innerWidth/2,innerHeight/2,Math.max(innerWidth,innerHeight)*0.78);
-  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.6)');
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.38)');
   ctx.fillStyle=vg; ctx.fillRect(0,0,innerWidth,innerHeight);
 }
 
@@ -634,7 +657,7 @@ function frame(now){
 function resize(){
   cv.width=innerWidth*DPR; cv.height=innerHeight*DPR;
   cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
-  S.cam.zoom=Math.max(0.85,Math.min(2.0,Math.min(innerWidth,innerHeight)/560));
+  S.cam.zoom=Math.max(0.85,Math.min(1.8,Math.min(innerWidth,innerHeight)/520));
 }
 addEventListener('resize',resize);
 
