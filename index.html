@@ -163,17 +163,22 @@ const LEVELS=[
 ];
 
 /* ---------- people ---------- */
+const SPRITES=['marta','aldo','chiara','nico'];
+const SPRITE_IMG={};
+SPRITES.forEach(n=>{ const i=new Image(); i.onload=()=>{ if(typeof renderCabin==='function' && S.running) renderCabin(); }; i.src='assets/chars/'+n+'.png'; SPRITE_IMG[n]=i; });
+const MASCOT=new Image(); MASCOT.src='assets/chars/mascot.png';
+
 const PEOPLE=[
-  {name:'Marta',   role:'the weaver',   coat:'#C97B4A', hat:'#8B4A3B'},
-  {name:'Aldo',    role:'the baker',    coat:'#D9A441', hat:'#F2E8D5'},
-  {name:'Lucia',   role:'the widow',    coat:'#5C6B8A', hat:'#2A3448'},
-  {name:'Nico',    role:'the boy',      coat:'#7FC8B9', hat:'#4A9E8E'},
-  {name:'Beppo',   role:'the fisherman',coat:'#4E7A8C', hat:'#2E4E5C'},
-  {name:'Chiara',  role:'the nun',      coat:'#E8E2D4', hat:'#B8AE9C'},
-  {name:'Tullio',  role:'the glassman', coat:'#B03A3A', hat:'#7A2626'},
-  {name:'Elena',   role:'the singer',   coat:'#B87FA8', hat:'#8A5A7C'},
-  {name:'Giorgio', role:'the priest',   coat:'#2E3A4C', hat:'#E6DFCE'},
-  {name:'Rosa',    role:'the cook',     coat:'#C9A227', hat:'#8F7318'},
+  {name:'Marta',   role:'the weaver',   coat:'#C97B4A', hat:'#8B4A3B', spr:'marta'},
+  {name:'Chiara',  role:'the nun',      coat:'#E8E2D4', hat:'#B8AE9C', spr:'chiara'},
+  {name:'Aldo',    role:'the fisherman',coat:'#4E7A8C', hat:'#2E4E5C', spr:'aldo'},
+  {name:'Nico',    role:'the boy',      coat:'#7FC8B9', hat:'#4A9E8E', spr:'nico'},
+  {name:'Lucia',   role:'the widow',    coat:'#5C6B8A', hat:'#2A3448', spr:'marta'},
+  {name:'Beppo',   role:'the boatman',  coat:'#4E7A8C', hat:'#2E4E5C', spr:'aldo'},
+  {name:'Tullio',  role:'the glassman', coat:'#B03A3A', hat:'#7A2626', spr:'aldo'},
+  {name:'Elena',   role:'the singer',   coat:'#B87FA8', hat:'#8A5A7C', spr:'chiara'},
+  {name:'Giorgio', role:'the priest',   coat:'#2E3A4C', hat:'#E6DFCE', spr:'marta'},
+  {name:'Rosa',    role:'the cook',     coat:'#C9A227', hat:'#8F7318', spr:'chiara'},
 ];
 
 /* ---------- map art ---------- */
@@ -331,12 +336,20 @@ function renderCabin(){
     const d=document.createElement('div');
     d.className='slot '+(p?'filled':'empty');
     if(p){
-      const c=document.createElement('canvas');
-      c.width=120; c.height=140;
-      const g=c.getContext('2d');
-      g.scale(2,2); g.translate(30,60);
-      drawPerson(g,p,1.05,S.t,{aboard:true});
-      d.appendChild(c);
+      const im=SPRITE_IMG[p.spr];
+      if(im && im.complete && im.naturalWidth){
+        const img=document.createElement('img');
+        img.src=im.src;
+        img.style.cssText='width:100%;display:block;background:linear-gradient(160deg,#14313c,#0a1c24)';
+        d.appendChild(img);
+      } else {
+        const c=document.createElement('canvas');
+        c.width=120; c.height=140;
+        const g=c.getContext('2d');
+        g.scale(2,2); g.translate(30,60);
+        drawPerson(g,p,1.05,S.t,{aboard:true});
+        d.appendChild(c);
+      }
       const nm=document.createElement('div');
       nm.className='nm'; nm.textContent=p.name;
       d.appendChild(nm);
@@ -577,7 +590,17 @@ function draw(){
       hg.addColorStop(0,'rgba(255,214,140,.22)');
       hg.addColorStop(1,'rgba(255,214,140,0)');
       ctx.fillStyle=hg; ctx.beginPath(); ctx.arc(0,0,64,0,7); ctx.fill();
-      drawPerson(ctx,p,1.25,S.t,{calling:true});
+      const im=SPRITE_IMG[p.spr];
+      if(im && im.complete && im.naturalWidth){
+        const sz=130;
+        const bobY=Math.sin(S.t*1.8+p.bob)*2.5;
+        ctx.drawImage(im,-sz/2,-sz*0.80+bobY,sz,sz);
+        // calling bounce ring
+        ctx.beginPath(); ctx.arc(0,-4,34+Math.sin(S.t*3+p.id)*4,0,7);
+        ctx.strokeStyle='rgba(255,214,140,.22)'; ctx.lineWidth=2; ctx.stroke();
+      } else {
+        drawPerson(ctx,p,1.25,S.t,{calling:true});
+      }
       // name tag
       if(z>0.9){
         ctx.font='11px ui-sans-serif,system-ui,sans-serif';
@@ -606,12 +629,19 @@ function draw(){
     ctx.globalAlpha=1;
   }
   ctx.rotate(b.angle);
-  ctx.beginPath();
-  ctx.moveTo(0,-34); ctx.quadraticCurveTo(17,-6,15,20);
-  ctx.quadraticCurveTo(0,34,-15,20); ctx.quadraticCurveTo(-17,-6,0,-34);
-  ctx.closePath();
-  ctx.fillStyle='#1A120C'; ctx.fill();
-  ctx.strokeStyle='#D9A441'; ctx.lineWidth=2.4; ctx.stroke();
+  if(MASCOT.complete && MASCOT.naturalWidth){
+    const bw=92, bh=bw*(MASCOT.height/MASCOT.width);
+    ctx.globalAlpha=0.92;
+    ctx.drawImage(MASCOT,-bw/2,-bh/2,bw,bh);
+    ctx.globalAlpha=1;
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(0,-34); ctx.quadraticCurveTo(17,-6,15,20);
+    ctx.quadraticCurveTo(0,34,-15,20); ctx.quadraticCurveTo(-17,-6,0,-34);
+    ctx.closePath();
+    ctx.fillStyle='#1A120C'; ctx.fill();
+    ctx.strokeStyle='#D9A441'; ctx.lineWidth=2.4; ctx.stroke();
+  }
   // seats with passengers (mini)
   for(let i=0;i<(S.level?S.level.slots:3);i++){
     const yy=-8+i*13;
